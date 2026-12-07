@@ -26,8 +26,8 @@ There are three ways to run it. Pick one. Phones always connect over the same Wi
 
 | | Best for | Download (from [Releases](../../releases/latest)) |
 |---|---|---|
-| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.3.0-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.3.0-mac-x64.dmg` (older Intel Macs) |
-| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.3.0-win-x64.exe` |
+| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.3.1-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.3.1-mac-x64.dmg` (older Intel Macs) |
+| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.3.1-win-x64.exe` |
 | **Docker** | an always-on PC, server or NAS | `docker-compose.yml`, or `karaoke-queue-docker-amd64.tar` / `-arm64.tar` |
 
 ## Mac app
@@ -42,7 +42,7 @@ There are three ways to run it. Pick one. Phones always connect over the same Wi
 
 ## Windows app
 
-1. Run `Karaoke Queue-1.3.0-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
+1. Run `Karaoke Queue-1.3.1-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
 2. Choose where to install it. It adds Start-menu and desktop shortcuts.
 3. When Windows Firewall asks, allow **Private networks**. Without that, phones can't connect.
 
@@ -149,7 +149,7 @@ Other features:
   - **🖨 Print** opens a print layout with just the logo, the two QR codes and the Wi-Fi details.
 - **Join screen text** (DJ console panel): edit the line under the title, each QR card's heading and the text under it, and an optional bottom line. You can use the fill-ins `{ssid}`, `{password}`, `{url}` and `{venue}`, which are shown in bold. A line whose fill-in is empty is hidden; for example, "Password {password}" disappears on an open network. You can also set your own **request page address** for the QR code, such as a friendlier name or an internet link. If you leave it blank, the Mac's Wi-Fi address is used.
 - **Why there are two QR codes:** a phone handles one action per QR code. A Wi-Fi code only joins the network and cannot also open a web page. To get a single scan, see "One-scan options" below.
-- The QR codes are drawn by a small library loaded from the internet (cdnjs), so the Mac needs internet the first time the page opens. Phones do not need internet.
+- The QR codes are drawn by a QR library built into the app ([qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), MIT licence), so nothing needs internet: not the Mac, the screens or the phones.
 
 ## Karaoke player
 
