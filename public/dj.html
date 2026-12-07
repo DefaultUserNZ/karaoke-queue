@@ -173,7 +173,8 @@
         <select id="pOut" class="sel" style="width:100%;margin:6px 0 4px"><option value="">System default</option></select>
         <div class="stat" id="pOutNote" style="font-size:12px;margin-bottom:8px"></div>
         <label class="line">Finish the singer when the song ends <input type="checkbox" class="switch" id="pAutoFinish"></label>
-        <label class="line">Start playing after an 8-second countdown <input type="checkbox" class="switch" id="pAutoPlay"></label>
+        <label class="line">On Load, show the singer's name and count down into the song <input type="checkbox" class="switch" id="pAutoPlay"></label>
+        <label class="line" id="pCountRow">Countdown length (seconds) <input type="number" id="pCountdown" min="3" max="60" step="1" style="width:70px"></label>
         <label class="line" id="pAutoOpenRow" hidden>Open the player on the second screen when I press Load <input type="checkbox" class="switch" id="pAutoOpen"></label>
         <label class="line noDocker">External app full screen <input type="checkbox" class="switch" id="pFullscreen"></label>
         <div class="stat" id="pScreens" style="margin:8px 0"></div>
@@ -463,17 +464,18 @@ function renderPlayer() {
     return;
   }
   loadPreview(P);
-  const playing = P.status === 'playing';
+  // During the countdown the main button holds it (pause); otherwise it toggles play/pause.
+  const playing = P.status === 'playing' || (P.status === 'loaded' && !!P.startAt);
   const label = { loaded: 'Ready', playing: 'Playing', paused: 'Paused', ended: 'Ended', error: 'Can’t play', idle: '' }[P.status] || P.status;
   const out = P.sink || {};
   const head = `<div class="ctl">
-      ${P.status === 'error' ? '' : `<button class="btn ${playing ? '' : 'go'}" data-a="p" data-cmd="${playing ? 'pause' : 'play'}" style="min-width:92px" title="Space bar">${playing ? '⏸ Pause' : '▶ Play'}</button>
+      ${P.status === 'error' ? '' : `<button class="btn ${playing ? '' : 'go'}" data-a="p" data-cmd="${playing ? 'pause' : 'play'}" style="min-width:92px" title="Space bar">${P.status === 'playing' ? '⏸ Pause' : playing ? '⏸ Hold' : '▶ Play'}</button>
       <button class="btn sm" data-a="p" data-cmd="restart" title="Back to the start">⏮</button>`}
       <button class="btn sm" data-a="p" data-cmd="stop" title="Stop and show the 'coming up' screen">■ Stop</button>
       ${ext}
-      <span class="st">${esc(label)}${sc.main ? '' : ' · <span style="color:var(--warn)">player window not open</span>'}</span></div>`;
+      <span class="st"><span id="pSt">${esc(label)}</span>${sc.main ? '' : ' · <span style="color:var(--warn)">player window not open</span>'}</span></div>`;
   // Keep the sliders if they already exist so dragging isn't interrupted.
-  const key = [P.requestId, P.status, sc.main, out.label, out.error, P.notice].join(':');
+  const key = [P.requestId, P.status, !!P.startAt, sc.main, out.label, out.error, P.notice].join(':');
   if (el.dataset.req !== key) {
     el.dataset.req = key;
     const side = P.kind === 'cdg' ? '<div id="pvSlot" style="flex:none"></div>'
@@ -514,14 +516,20 @@ function renderOutputs(P, sc) {
     : `Playing through <b>${esc(s.label || 'System default')}</b>${outs.length ? '' : ' · <span style="color:var(--warn)">device names hidden — click “Allow choosing the sound output” on the player window</span>'}`;
 }
 function ptick() {
-  const P = S && S.player, seek = $('#pSeek'); if (!P || !seek || seeking) return;
+  const P = S && S.player, seek = $('#pSeek');
+  if (P && $('#pSt') && P.status === 'loaded') {
+    const left = P.startAt ? Math.ceil((P.startAt - Date.now() - skew) / 1000) : 0;
+    $('#pSt').textContent = left > 0 ? `Starting in ${left}s` : 'Ready';
+  }
+  if (!P || !seek || seeking) return;
   seek.max = P.duration || 1; seek.value = pPos(P);
   $('#pCur').textContent = fmt(pPos(P)); $('#pDur').textContent = fmt(P.duration);
 }
 setInterval(ptick, 500);
 function fillPlayerSettings(st) {
   if (!st) return;
-  $('#pOnLoad').value = st.onLoad; $('#pAutoFinish').checked = st.autoFinish; $('#pAutoPlay').checked = st.autoPlay; $('#pFullscreen').checked = st.fullscreen;
+  $('#pOnLoad').value = st.onLoad; $('#pAutoFinish').checked = st.autoFinish; $('#pAutoPlay').checked = st.autoPlay;
+  if (document.activeElement !== $('#pCountdown')) $('#pCountdown').value = st.countdown || 10; $('#pCountRow').hidden = !st.autoPlay; $('#pFullscreen').checked = st.fullscreen;
   $('#pAutoOpen').checked = st.autoOpenPlayer !== false;
   $('#pCustomPath').value = st.customPath || ''; $('#pCustomArgs').value = st.customArgs || '{file}';
   apiGet('apps').then(r => {
@@ -531,9 +539,9 @@ function fillPlayerSettings(st) {
 }
 const savePlayer = (extra = {}) => api('player-settings', {
   onLoad: $('#pOnLoad').value, app: $('#pApp').value, customPath: $('#pCustomPath').value, customArgs: $('#pCustomArgs').value,
-  autoFinish: $('#pAutoFinish').checked, autoPlay: $('#pAutoPlay').checked, fullscreen: $('#pFullscreen').checked, autoOpenPlayer: $('#pAutoOpen').checked, ...extra,
+  autoFinish: $('#pAutoFinish').checked, autoPlay: $('#pAutoPlay').checked, countdown: Number($('#pCountdown').value) || 10, fullscreen: $('#pFullscreen').checked, autoOpenPlayer: $('#pAutoOpen').checked, ...extra,
 }).then(r => r.ok && toast('Player settings saved'));
-for (const id of ['#pOnLoad', '#pApp', '#pAutoFinish', '#pAutoPlay', '#pFullscreen', '#pAutoOpen', '#pCustomPath', '#pCustomArgs'])
+for (const id of ['#pOnLoad', '#pApp', '#pAutoFinish', '#pAutoPlay', '#pCountdown', '#pFullscreen', '#pAutoOpen', '#pCustomPath', '#pCustomArgs'])
   $(id).onchange = () => { $('#pCustom').hidden = $('#pApp').value !== 'custom'; savePlayer(); };
 $('#pOut').onchange = () => { const o = $('#pOut').selectedOptions[0]; savePlayer({ audioDevice: $('#pOut').value, audioDeviceLabel: $('#pOut').value ? o.textContent.replace(/ \(not connected\)$/, '') : '' }); };
 $('#pAutoOpenRow').hidden = !(desktop && desktop.openPlayer);
@@ -547,7 +555,7 @@ $('#pOpenScreen').onclick = () => openPlayer('screen');
 document.addEventListener('keydown', e => {
   if (e.code !== 'Space' || e.repeat || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement?.tagName)) return;
   const P = S && S.player; if (!P || !S.current || P.requestId !== S.current.id || P.status === 'error') return;
-  e.preventDefault(); api('player', { cmd: P.status === 'playing' ? 'pause' : 'play' });
+  e.preventDefault(); api('player', { cmd: P.status === 'playing' || (P.status === 'loaded' && P.startAt) ? 'pause' : 'play' });
 });
 
 // ---------- song folders ----------

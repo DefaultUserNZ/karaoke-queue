@@ -17,17 +17,17 @@ A built-in karaoke player plays the music and shows the lyrics on as many screen
 
 <p align="center">
   <img src="docs/images/player-lyrics.png" width="32%" alt="Lyrics screen showing CD+G lyrics with the colour wipe">
-  <img src="docs/images/player-next-up.png" width="32%" alt="Player screen: Next up, singer and song">
-  <img src="docs/images/player-coming-up.png" width="32%" alt="Player screen between songs: Coming up list">
+  <img src="docs/images/player-next-up.png" width="32%" alt="Player screen when a song is loaded: singer, song and countdown">
+  <img src="docs/images/player-coming-up.png" width="32%" alt="Player screen between songs: Wi-Fi and request QR codes with the up-next list">
 </p>
-<p align="center"><sub>Player screens: lyrics · "Next up" when a song is loaded · "Coming up" between songs</sub></p>
+<p align="center"><sub>Player screens: lyrics · singer's name and countdown when a song is loaded · QR join screen between songs</sub></p>
 
 There are three ways to run it. Pick one. Phones always connect over the same Wi-Fi as the computer running it.
 
 | | Best for | Download (from [Releases](../../releases/latest)) |
 |---|---|---|
-| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.2.1-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.2.1-mac-x64.dmg` (older Intel Macs) |
-| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.2.1-win-x64.exe` |
+| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.3.0-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.3.0-mac-x64.dmg` (older Intel Macs) |
+| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.3.0-win-x64.exe` |
 | **Docker** | an always-on PC, server or NAS | `docker-compose.yml`, or `karaoke-queue-docker-amd64.tar` / `-arm64.tar` |
 
 ## Mac app
@@ -42,7 +42,7 @@ There are three ways to run it. Pick one. Phones always connect over the same Wi
 
 ## Windows app
 
-1. Run `Karaoke Queue-1.2.1-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
+1. Run `Karaoke Queue-1.3.0-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
 2. Choose where to install it. It adds Start-menu and desktop shortcuts.
 3. When Windows Firewall asks, allow **Private networks**. Without that, phones can't connect.
 
@@ -160,8 +160,10 @@ The built-in player is the main way to run the show. One **player window** plays
 - **Lyrics preview:** the Now Singing card shows a small live copy of the lyrics screen, so you can see what the singer sees.
 - **Controls:** ▶ Play / ⏸ Pause (or the **Space** bar), ⏮ restart, ■ Stop, seek bar and volume.
 - **More screens:** **＋ Lyrics screen** (⌘5), or **Player ▸ Add Lyrics Screen on** in the desktop app to pick a display. Any phone, tablet or smart-TV browser on the Wi-Fi can also open `http://<this computer>:8080/player` and enter the DJ PIN.
-- Press **F** or double-click a player window for full screen. Between songs the screens show the logo, venue name, "Coming up" list and the request address. When a song is loaded they show "Next up: singer — song".
-- **Finish the singer when the song ends** marks the singer done and returns the screens to "Coming up". **Start playing after an 8-second countdown** gives the singer time to reach the mic.
+- Press **F** or double-click a player window for full screen.
+- **Between songs** (and as soon as a song ends) the screens show the join screen: the Wi-Fi and request QR codes, now singing and up next.
+- **When you press Load** the screens show the singer's name and song with a big countdown, then the song starts by itself. Every screen counts down together. Set the length under Karaoke player ▸ *Countdown length* (10 seconds by default), or turn it off to start songs yourself. Press **Hold** (or Space) during the countdown to stop it, and **Play** when the singer is ready.
+- **Finish the singer when the song ends** marks the singer done and puts the QR join screen back up.
 
 **Formats:** MP3+CDG, ZIP (MP3+CDG inside; unpacked to `data/cache` on first play), and MP4 and other video files play with lyrics or video: 4,692 of the 4,836 songs on the Orico drive. **144 songs only have a CAVS `.mcg` lyric file**, a closed, compressed format that only CAVS software reads. For those the player plays the MP3 and shows the singer and song title instead of lyrics. They're marked **MCG · music only** in the queue.
 

@@ -93,6 +93,8 @@
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 const printMode = params.has('print');
+// Shown inside the karaoke player between songs: no buttons, no cursor.
+if (params.has('embed')) document.head.insertAdjacentHTML('beforeend', '<style>.tools{display:none!important} html,body{cursor:none}</style>');
 let lastQr = {};
 
 // Wi-Fi QR format understood by iPhone and Android cameras.

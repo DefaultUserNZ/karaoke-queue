@@ -21,13 +21,12 @@
   .big { font-size: clamp(36px, 8vw, 140px); font-weight: 800; line-height: 1.05; }
   .song { font-size: clamp(22px, 3.6vw, 60px); color: var(--muted); }
   .song b { color: #fff; }
-  #logo { max-height: 18vh; max-width: 50vw; object-fit: contain; }
-  .next { margin-top: 2vh; font-size: clamp(16px, 2.2vw, 36px); color: var(--muted); }
-  .next ol { list-style: none; padding: 0; margin: 1vh 0 0; }
-  .next li { margin: .4em 0; } .next li b { color: #fff; }
-  .join { position: fixed; bottom: 3vh; left: 0; right: 0; text-align: center; font-size: clamp(14px, 1.8vw, 28px); color: var(--muted); }
-  .join b { color: var(--accent2); font-family: ui-monospace, Menlo, monospace; }
-  .count { font-size: clamp(60px, 14vw, 240px); font-weight: 800; color: var(--accent); }
+  #title .big, #musicOnly .big { font-size: clamp(48px, 14vmin, 220px); }
+  #idle { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #120d1f; }
+  .count { font-size: clamp(80px, 18vmin, 320px); font-weight: 800; color: var(--accent); line-height: 1; font-variant-numeric: tabular-nums; }
+  .count.pop { animation: pop .35s ease-out; }
+  @keyframes pop { from { transform: scale(1.25); opacity: .6; } to { transform: scale(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .count.pop { animation: none; } }
   #sound { position: fixed; inset: 0; background: #000c; display: grid; place-items: center; cursor: pointer; z-index: 5; }
   #sound button { font: inherit; font-size: 26px; padding: 20px 40px; border-radius: 99px; border: 0; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
   #badge { position: fixed; top: 10px; right: 12px; font-size: 12px; color: #fff8; background: #0006; padding: 4px 8px; border-radius: 6px; opacity: 0; transition: opacity .3s; z-index: 6; }
@@ -43,16 +42,12 @@
 <audio id="audio" preload="auto"></audio>
 
 <!-- between songs -->
-<div class="card" id="idle">
-  <img id="logo" alt="" hidden>
-  <div class="big" id="venue">🎤 Karaoke</div>
-  <div class="next" id="nextList"></div>
-  <div class="join" id="join"></div>
-</div>
+<!-- between songs: the join screen with its Wi-Fi and request QR codes -->
+<iframe id="idle" title="Join screen"></iframe>
 
-<!-- song loaded, waiting for the DJ to press Play -->
-<div class="card over" id="title" hidden>
-  <div class="label">Next up</div>
+<!-- song loaded: singer's name, then a countdown into the song -->
+<div class="card" id="title" hidden>
+  <div class="label" id="tLabel">Next up</div>
   <div class="big" id="tSinger"></div>
   <div class="song" id="tSong"></div>
   <div class="count" id="tCount" hidden></div>
@@ -81,7 +76,7 @@ const role = q.get('role') === 'main' ? 'main' : 'screen';
 const isMain = role === 'main';
 const audio = $('#audio'), video = $('#video');
 const cdg = new CDGPlayer($('#cdg'));
-let P = { status: 'idle', loadId: -1 }, loadedId = -1, skew = 0, countdown = null, gesture = false;
+let P = { status: 'idle', loadId: -1 }, loadedId = -1, skew = 0, startedFor = -1, gesture = false;
 $('#badge').textContent = isMain ? 'Main player (sound)' : 'Lyrics screen';
 if (!isMain) { audio.muted = true; video.muted = true; }
 
@@ -111,7 +106,6 @@ async function onState(m) {
 let songReady = Promise.resolve(); // DJ commands wait for this, so Play pressed straight after Load isn't lost
 async function loadSong() {
   loadedId = P.loadId;
-  clearCountdown();
   audio.pause(); video.pause(); video.hidden = true; $('#stage').hidden = false;
   cdg.load(new ArrayBuffer(0));
   if (P.requestId && P.kind === 'mcg' && P.status !== 'error') { // music only
@@ -133,7 +127,8 @@ async function loadSong() {
 }
 
 function showCards() {
-  const loaded = P.requestId && P.status !== 'idle';
+  // Between songs (nothing loaded, or the song has ended) the join screen with its QR codes shows.
+  const loaded = P.requestId && P.status !== 'idle' && P.status !== 'ended';
   $('#idle').hidden = !!loaded;
   const waiting = loaded && (P.status === 'loaded' || P.status === 'error');
   $('#title').hidden = !waiting;
@@ -141,19 +136,16 @@ function showCards() {
   $('#musicOnly').hidden = !musicOnly;
   if (musicOnly) { $('#mSinger').textContent = P.singer; $('#mSong').innerHTML = `<b>${esc(P.title)}</b> — ${esc(P.artist)}`; $('#mNote').textContent = 'Lyrics aren’t available for this song — sing along!'; }
   if (waiting) {
+    $('#tLabel').textContent = P.startAt && P.status === 'loaded' ? 'Get ready' : 'Next up';
     $('#tSinger').textContent = P.singer;
     $('#tSong').innerHTML = `<b>${esc(P.title)}</b> — ${esc(P.artist)}`;
     $('#tErr').hidden = !P.error; $('#tErr').textContent = P.error;
   }
 }
 
-function renderIdle(m) {
-  const logo = $('#logo');
-  if (m.logo) { if (logo.getAttribute('src') !== m.logo) logo.src = m.logo; logo.hidden = false; } else logo.hidden = true;
-  $('#venue').textContent = m.venueName || '🎤 Karaoke';
-  const list = m.upNext || [];
-  $('#nextList').innerHTML = list.length ? `<div class="label">Coming up</div><ol>${list.slice(0, 5).map(r => `<li><b>${esc(r.name)}</b> — ${esc(r.title)}</li>`).join('')}</ol>` : '';
-  $('#join').innerHTML = m.joinUrl ? `Request a song: <b>${esc(m.joinUrl.replace(/^https?:\/\//, ''))}</b>` : '';
+function renderIdle() {
+  const f = $('#idle');
+  if (!f.getAttribute('src')) f.src = '/poster?embed=1';
 }
 
 // ---------- main player: obeys DJ commands and reports its position ----------
@@ -167,19 +159,29 @@ async function onCmd(m) {
   await songReady.catch(() => {});
   const e = el();
   if (m.cmd === 'play') {
-    if (m.delay) startCountdown(m.delay); else { clearCountdown(); play(); }
-  } else if (m.cmd === 'pause') { clearCountdown(); e.pause(); report(); }
+    startedFor = P.loadId; play();
+  } else if (m.cmd === 'pause') { e.pause(); report(); }
   else if (m.cmd === 'restart') { e.currentTime = 0; play(); }
   else if (m.cmd === 'seek') { e.currentTime = Math.max(0, Number(m.value) || 0); report(); }
-  else if (m.cmd === 'stop') { clearCountdown(); audio.pause(); video.pause(); }
+  else if (m.cmd === 'stop') { audio.pause(); video.pause(); }
   else if (m.cmd === 'volume') { audio.volume = video.volume = Number(m.value); }
 }
-function startCountdown(n) {
-  clearCountdown();
-  $('#tCount').hidden = false; $('#tCount').textContent = n;
-  countdown = setInterval(() => { n--; $('#tCount').textContent = n; if (n <= 0) { clearCountdown(); play(); } }, 1000);
-}
-function clearCountdown() { clearInterval(countdown); countdown = null; $('#tCount').hidden = true; }
+// Countdown: every screen counts to the server's start time; the main player then starts the song.
+let shownCount = null;
+setInterval(async () => {
+  const on = P.startAt && P.status === 'loaded' && P.requestId;
+  const left = on ? Math.ceil((P.startAt - (Date.now() + skew)) / 1000) : null;
+  const n = on ? Math.max(0, left) : null, c = $('#tCount');
+  if (n !== shownCount) {
+    shownCount = n; c.hidden = !n; c.textContent = n || '';
+    if (n) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+  }
+  if (on && left <= 0 && isMain && startedFor !== P.loadId) {
+    startedFor = P.loadId;
+    await songReady.catch(() => {});
+    if (P.loadId === startedFor && P.status === 'loaded') play();
+  }
+}, 100);
 
 let lastReport = 0;
 async function report(ended) { ended = ended === true;

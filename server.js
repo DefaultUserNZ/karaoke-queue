@@ -345,12 +345,14 @@ function openFile(r, mode) {
 // ---------- built-in karaoke player ----------
 // One "main" player window plays the audio; any number of "screen" windows show the lyrics in sync.
 // The main player reports its position; screens follow that clock.
-const PLAYER_DEFAULTS = { onLoad: 'builtin', app: 'default', customPath: '', customArgs: '{file}', autoFinish: true, fullscreen: true, autoPlay: false,
+const PLAYER_DEFAULTS = { onLoad: 'builtin', app: 'default', customPath: '', customArgs: '{file}', autoFinish: true, fullscreen: true, autoPlay: true, countdown: 10,
   audioDevice: '', audioDeviceLabel: '', autoOpenPlayer: true };
 saved.player = { ...PLAYER_DEFAULTS, ...(saved.player || {}) };
+// v1.3: loading a song now shows the singer's name, counts down and plays. Turn that on once for older setups.
+if (!saved.player.countdownV13) { saved.player.autoPlay = true; saved.player.countdownV13 = true; }
 
 const playerClients = new Set(); // { res, role, id }
-let player = { loadId: 0, requestId: null, kind: null, title: '', artist: '', singer: '', status: 'idle', position: 0, duration: 0, at: Date.now(), volume: 1, error: '', notice: '',
+let player = { loadId: 0, startAt: 0, requestId: null, kind: null, title: '', artist: '', singer: '', status: 'idle', position: 0, duration: 0, at: Date.now(), volume: 1, error: '', notice: '',
   outputs: [], sink: { ok: true, label: '', error: '' } }; // outputs/sink: the main player window's sound devices
 
 const MEDIA_TYPES = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.mkv': 'video/x-matroska', '.webm': 'video/webm', '.mov': 'video/quicktime', '.cdg': 'application/octet-stream' };
@@ -456,17 +458,20 @@ function loadIntoPlayer(r, { autoPlay = saved.player.autoPlay } = {}) {
     // CAVS .mcg lyrics are a closed format: play the music and show the song title instead of lyrics.
     notice: media.kind === 'mcg' ? 'Lyrics for this song are in a CAVS .mcg file, which can’t be shown — music only' : '',
     error: media.kind === 'mcg' && !media.audio ? 'This song has no MP3 next to its .mcg file' : media.kind === 'missing' ? 'Song file not found — is the drive connected?' : '' };
+  // Every screen counts down to the same moment; the main player starts the song when it's reached.
+  player.startAt = autoPlay && player.status === 'loaded' ? Date.now() + saved.player.countdown * 1000 : 0;
   if (!playerCounts().main && saved.player.autoOpenPlayer && hooks.ensurePlayer) hooks.ensurePlayer();
-  broadcastPlayer(autoPlay && player.status === 'loaded' ? { type: 'cmd', cmd: 'play', delay: 8 } : null);
+  broadcastPlayer();
 }
 function stopPlayer() {
-  player = { ...player, requestId: null, kind: null, status: 'idle', position: 0, duration: 0, at: Date.now(), error: '', loadId: player.loadId + 1 };
+  player = { ...player, startAt: 0, requestId: null, kind: null, status: 'idle', position: 0, duration: 0, at: Date.now(), error: '', loadId: player.loadId + 1 };
   broadcastPlayer({ type: 'cmd', cmd: 'stop' });
 }
 function playerCommand(cmd, value) {
   if (!player.requestId && cmd !== 'volume') return { error: 'Nothing loaded — press Load on a request first' };
   if (cmd === 'volume') player.volume = Math.min(1, Math.max(0, Number(value)));
   if (!playerCounts().main && cmd !== 'volume') return { error: 'No player window is open — open the Player screen first' };
+  if (cmd !== 'volume') player.startAt = 0; // the DJ took over: cancel the countdown
   broadcastPlayer({ type: 'cmd', cmd, value });
   return { ok: true };
 }
@@ -474,6 +479,7 @@ function playerReport(b) {
   if (b.loadId !== player.loadId) return; // report for an older song
   const prev = player.status;
   player.status = ['loaded', 'playing', 'paused', 'ended', 'error'].includes(b.status) ? b.status : player.status;
+  if (player.status !== 'loaded') player.startAt = 0;
   player.position = Number(b.position) || 0;
   player.duration = Number(b.duration) || player.duration;
   player.at = Date.now();
@@ -793,7 +799,7 @@ async function handle(req, res) {
       if (p === '/api/dj/action') return json(req, res, 200, djAction(String(b.id || ''), String(b.action || ''), b));
       if (p === '/api/dj/player') {
         const r = b.id ? state.requests.find(x => x.id === b.id) : null;
-        if (b.cmd === 'load') return json(req, res, 200, r ? (loadIntoPlayer(r, { autoPlay: false }), { ok: true }) : { error: 'Not found' });
+        if (b.cmd === 'load') return json(req, res, 200, r ? (loadIntoPlayer(r), { ok: true }) : { error: 'Not found' });
         if (b.cmd === 'external') return json(req, res, 200, r ? launchExternal(r) : { error: 'Not found' });
         if (b.cmd === 'stop') { stopPlayer(); return json(req, res, 200, { ok: true }); }
         return json(req, res, 200, playerCommand(String(b.cmd || ''), b.value));
@@ -805,6 +811,7 @@ async function handle(req, res) {
         if (typeof b.customPath === 'string') s.customPath = b.customPath.slice(0, 500);
         if (typeof b.customArgs === 'string') s.customArgs = b.customArgs.slice(0, 300);
         for (const k of ['autoFinish', 'fullscreen', 'autoPlay', 'autoOpenPlayer']) if (typeof b[k] === 'boolean') s[k] = b[k];
+        if (Number.isFinite(Number(b.countdown)) && b.countdown !== '' && b.countdown != null) s.countdown = Math.min(60, Math.max(3, Math.round(Number(b.countdown))));
         if (typeof b.audioDevice === 'string') { s.audioDevice = b.audioDevice.slice(0, 200); s.audioDeviceLabel = String(b.audioDeviceLabel || '').slice(0, 120); }
         saveConfig(); broadcastPlayer();
         return json(req, res, 200, { ok: true });
