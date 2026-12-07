@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120d1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Karaoke Requests</title>
+<style>
+  :root {
+    --bg: #120d1f; --panel: #1d1630; --panel2: #271e40; --line: #3a2f5c;
+    --text: #f4f0ff; --muted: #a89cc8; --accent: #ff3d8b; --accent2: #36e2c4; --warn: #ffb547; --bad: #ff5c5c;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  header { position: sticky; top: 0; z-index: 5; background: linear-gradient(var(--bg) 85%, transparent);
+    padding: calc(12px + env(safe-area-inset-top)) 16px 10px; }
+  h1 { margin: 0 0 2px; font-size: 22px; letter-spacing: -.02em; }
+  h1 span { color: var(--accent); }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  #logo { max-height: 48px; max-width: 140px; object-fit: contain; border-radius: 6px; }
+  .now { font-size: 13px; color: var(--muted); min-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .now b { color: var(--accent2); font-weight: 600; }
+  .search { margin-top: 10px; position: relative; }
+  .search input { width: 100%; padding: 14px 44px 14px 16px; border-radius: 14px; border: 1px solid var(--line);
+    background: var(--panel); font-size: 17px; outline: none; }
+  .search input:focus { border-color: var(--accent); }
+  .search .x { position: absolute; right: 6px; top: 6px; width: 38px; height: 38px; border: 0; background: none; color: var(--muted); font-size: 20px; }
+  .chip { display: inline-flex; gap: 6px; align-items: center; margin-top: 8px; padding: 4px 10px; border-radius: 99px;
+    background: var(--panel2); font-size: 13px; color: var(--muted); border: 0; }
+  main { padding: 0 16px calc(120px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
+  .count { color: var(--muted); font-size: 13px; margin: 4px 2px 8px; }
+  .song { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 12px;
+    border: 0; border-bottom: 1px solid #ffffff10; background: none; cursor: pointer; }
+  .song:active { background: var(--panel); }
+  .song .t { font-weight: 600; }
+  .song .a { color: var(--muted); font-size: 14px; }
+  .song .a u { text-decoration: none; border-bottom: 1px dotted var(--muted); }
+  .song .plus { margin-left: auto; flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--panel2); color: var(--accent); font-size: 22px; }
+  .more { display: block; margin: 16px auto; padding: 10px 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+
+  /* tickets / buzzer */
+  #tickets { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 8px; max-width: 720px; margin: 0 auto; pointer-events: none; }
+  .ticket { pointer-events: auto; background: var(--panel2); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px;
+    display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; box-shadow: 0 10px 30px #0008; }
+  .ticket .pos { grid-row: span 2; width: 56px; height: 56px; border-radius: 14px; background: var(--bg); display: grid; place-items: center; text-align: center; }
+  .ticket .pos b { font-size: 24px; line-height: 1; display: block; }
+  .ticket .pos small { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .ticket .song-t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ticket .eta { font-size: 14px; color: var(--muted); }
+  .ticket .eta b { color: var(--text); }
+  .ticket .cancel { grid-row: span 2; border: 0; background: none; color: var(--muted); font-size: 13px; padding: 8px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 2px 7px; border-radius: 6px; margin-right: 6px; vertical-align: 1px; }
+  .b-pending { background: #ffb54733; color: var(--warn); }
+  .b-queued { background: #36e2c433; color: var(--accent2); }
+  .b-up { background: var(--accent); color: #fff; }
+  .b-done, .b-cancelled { background: #ffffff14; color: var(--muted); }
+  .b-rejected { background: #ff5c5c33; color: var(--bad); }
+  .ticket.up { background: var(--accent); border-color: transparent; animation: pulse 1s infinite alternate; }
+  .ticket.up .eta, .ticket.up .pos small { color: #fff; }
+  .ticket.faded { opacity: .65; }
+  @keyframes pulse { to { box-shadow: 0 0 0 6px #ff3d8b55, 0 10px 30px #0008; } }
+  .keepalive { pointer-events: auto; font-size: 12px; color: var(--muted); text-align: center; }
+  .keepalive.ok { color: var(--accent2); }
+
+  /* sheet */
+  .scrim { position: fixed; inset: 0; background: #000a; z-index: 10; display: none; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: var(--panel); border-radius: 22px 22px 0 0;
+    padding: 22px 18px calc(22px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; transform: translateY(110%);
+    transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+  .sheet.open { transform: none; }
+  .sheet h2 { margin: 0; font-size: 22px; }
+  .sheet .by { color: var(--muted); margin-bottom: 16px; }
+  .sheet label { font-size: 13px; color: var(--muted); }
+  .sheet input { width: 100%; margin: 6px 0 14px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); font-size: 18px; outline: none; }
+  .sheet input:focus { border-color: var(--accent); }
+  .primary { width: 100%; padding: 16px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font-weight: 700; font-size: 17px; }
+  .primary:disabled { opacity: .5; }
+  .secondary { width: 100%; padding: 12px; border: 0; background: none; color: var(--muted); margin-top: 6px; }
+  .err { color: var(--bad); font-size: 14px; min-height: 20px; margin-bottom: 6px; }
+  .est { font-size: 14px; color: var(--muted); margin-bottom: 14px; }
+
+  /* full-screen alert */
+  #alert { position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 30px; background: var(--accent); }
+  #alert.show { display: flex; }
+  #alert.flash { animation: flash .5s infinite alternate; }
+  @keyframes flash { from { background: var(--accent); } to { background: #7a1bff; } }
+  #alert .big { font-size: 64px; }
+  #alert h2 { font-size: 34px; margin: 10px 0; }
+  #alert p { font-size: 20px; margin: 0 0 30px; }
+  #alert button { padding: 16px 40px; border-radius: 99px; border: 0; background: #fff; color: #000; font-weight: 700; font-size: 18px; }
+  .notice { background: var(--panel2); border-left: 3px solid var(--warn); padding: 10px 12px; border-radius: 8px; margin: 10px 0; font-size: 14px; }
+  .offline { position: fixed; top: 0; left: 0; right: 0; z-index: 30; text-align: center; background: var(--warn); color: #000; font-size: 13px; padding: 4px; display: none; }
+</style>
+</head>
+<body>
+<div class="offline" id="offline">Reconnecting…</div>
+<header>
+  <div class="brand"><img id="logo" alt="" hidden><h1 id="title">🎤 Karaoke <span>Requests</span></h1></div>
+  <div class="now" id="now">Connecting…</div>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search song or artist" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    <button class="x" id="clear" aria-label="Clear search" hidden>✕</button>
+  </div>
+  <button class="chip" id="artistChip" hidden></button>
+</header>
+
+<main>
+  <div id="msg"></div>
+  <div class="count" id="count"></div>
+  <div id="results"></div>
+  <button class="more" id="more" hidden>Show more</button>
+</main>
+
+<div id="tickets"></div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
+  <h2 id="sTitle"></h2>
+  <div class="by" id="sArtist"></div>
+  <label for="name">Your name (the DJ will call this out)</label>
+  <input id="name" maxlength="30" autocomplete="nickname" placeholder="e.g. Sam">
+  <div class="est" id="sEst"></div>
+  <div class="err" id="sErr"></div>
+  <button class="primary" id="send">Send request</button>
+  <button class="secondary" id="cancelSheet">Cancel</button>
+</div>
+
+<div id="alert" role="alertdialog" aria-live="assertive">
+  <div class="big" id="aIcon">🎤</div>
+  <h2 id="aTitle">You're up!</h2>
+  <p id="aText"></p>
+  <button id="aOk">OK, I'm coming!</button>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+
+let device = store.get('kq-device');
+if (!device) { device = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)); store.set('kq-device', device); }
+$('#name').value = store.get('kq-name') || '';
+
+let state = { tickets: [], queueLength: 0, avgSlotMin: 4.5, open: true };
+let query = '', artist = '', offset = 0, selected = null, searchTimer = null, searchSeq = 0;
+
+// ---------- search ----------
+async function runSearch(append = false) {
+  const seq = ++searchSeq;
+  if (!append) offset = 0;
+  const params = new URLSearchParams({ q: query, artist, offset, limit: 60 });
+  const r = await fetch('/api/search?' + params).then(r => r.json()).catch(() => null);
+  if (!r || seq !== searchSeq) return;
+  const html = r.results.map(s => `
+    <button class="song" data-id="${s.id}" data-title="${esc(s.title)}" data-artist="${esc(s.artist)}">
+      <div><div class="t">${esc(s.title)}</div>
+      <div class="a">${s.artist ? `<u data-artist="${esc(s.artist)}">${esc(s.artist)}</u>` : '&nbsp;'}</div></div>
+      <span class="plus" aria-hidden="true">+</span>
+    </button>`).join('');
+  $('#results').innerHTML = append ? $('#results').innerHTML + html : (html || `<div class="empty">No songs match “${esc(query)}”.<br>Try fewer words or just the artist.</div>`);
+  offset += r.results.length;
+  $('#count').textContent = r.total ? `${r.total.toLocaleString()} ${r.total === 1 ? 'song' : 'songs'}${artist ? ' by ' + artist : query ? '' : ' in the book'}` : '';
+  $('#more').hidden = offset >= r.total;
+}
+$('#q').addEventListener('input', e => {
+  query = e.target.value; $('#clear').hidden = !query;
+  clearTimeout(searchTimer); searchTimer = setTimeout(() => runSearch(), 180);
+});
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+$('#clear').onclick = () => { $('#q').value = query = ''; $('#clear').hidden = true; runSearch(); $('#q').focus(); };
+$('#more').onclick = () => runSearch(true);
+$('#artistChip').onclick = () => { artist = ''; $('#artistChip').hidden = true; runSearch(); };
+$('#results').addEventListener('click', e => {
+  const a = e.target.closest('u[data-artist]');
+  if (a) { e.stopPropagation(); artist = a.dataset.artist; $('#q').value = query = ''; $('#clear').hidden = true;
+    $('#artistChip').textContent = `Artist: ${artist}  ✕`; $('#artistChip').hidden = false; window.scrollTo(0, 0); runSearch(); return; }
+  const b = e.target.closest('.song'); if (b) openSheet(b.dataset);
+});
+
+// ---------- request sheet ----------
+function openSheet(s) {
+  selected = s;
+  $('#sTitle').textContent = s.title; $('#sArtist').textContent = s.artist;
+  $('#sErr').textContent = '';
+  const ahead = state.queueLength;
+  $('#sEst').textContent = !state.open ? 'Requests are closed right now.' :
+    ahead ? `${ahead} ${ahead === 1 ? 'singer' : 'singers'} ahead · about ${fmtMin(ahead * state.avgSlotMin * 60000 + (state.nowSinging ? state.avgSlotMin * 30000 : 0))} wait` : 'The queue is empty — you could be next!';
+  $('#scrim').style.display = 'block'; requestAnimationFrame(() => $('#sheet').classList.add('open'));
+  if (!$('#name').value) setTimeout(() => $('#name').focus(), 250);
+}
+function closeSheet() { $('#sheet').classList.remove('open'); $('#scrim').style.display = 'none'; }
+$('#scrim').onclick = closeSheet; $('#cancelSheet').onclick = closeSheet;
+$('#name').addEventListener('keydown', e => { if (e.key === 'Enter') $('#send').click(); });
+$('#send').onclick = async () => {
+  const name = $('#name').value.trim();
+  if (!name) { $('#sErr').textContent = 'Please enter your name.'; $('#name').focus(); return; }
+  store.set('kq-name', name);
+  unlockAlerts(); // this tap lets us play sounds / keep awake later
+  $('#send').disabled = true;
+  const r = await fetch('/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ songId: selected.id, name, device }) }).then(r => r.json()).catch(() => ({ error: 'Network error — try again' }));
+  $('#send').disabled = false;
+  if (r.error) { $('#sErr').textContent = r.error; return; }
+  closeSheet(); buzz([80]);
+};
+
+// ---------- live updates ----------
+let es = null, lastMsg = 0;
+function connect() {
+  if (es) es.close();
+  es = new EventSource('/api/events?device=' + encodeURIComponent(device));
+  es.onmessage = e => {
+    lastMsg = Date.now(); $('#offline').style.display = 'none';
+    const m = JSON.parse(e.data);
+    if (m.type === 'alert') return onAlert(m);
+    state = m; render();
+  };
+  es.onerror = () => { $('#offline').style.display = 'block'; };
+}
+// Phones suspend background tabs: reconnect as soon as we're visible again, and watchdog stale streams.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { connect(); keepAwake(); } });
+setInterval(() => { if (Date.now() - lastMsg > 45000) connect(); }, 10000);
+setInterval(render, 15000);
+
+const fmtMin = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+const fmtClock = ms => new Date(Date.now() + ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const LABEL = { pending: 'Waiting for DJ', queued: 'In queue', up: 'On stage', done: 'Done', rejected: 'Declined', cancelled: 'Cancelled' };
+
+function render() {
+  const ns = state.nowSinging;
+  const logo = $('#logo');
+  if (state.logo) { if (logo.getAttribute('src') !== state.logo) logo.src = state.logo; logo.hidden = false; } else logo.hidden = true;
+  if (state.venueName !== undefined) {
+    $('#title').innerHTML = state.venueName ? esc(state.venueName) : '🎤 Karaoke <span>Requests</span>';
+    document.title = (state.venueName || 'Karaoke') + ' Requests';
+  }
+  $('#now').innerHTML = ns ? `Now singing: <b>${esc(ns.name)}</b> — ${esc(ns.title)}` :
+    `${state.queueLength || 0} in the queue · ~${state.avgSlotMin} min per singer`;
+  $('#msg').innerHTML = (state.message ? `<div class="notice">📣 ${esc(state.message)}</div>` : '') +
+    (state.open === false ? `<div class="notice">Requests are paused by the DJ.</div>` : '');
+  const live = state.tickets.filter(t => ['pending', 'queued', 'up'].includes(t.status));
+  const old = state.tickets.filter(t => !live.includes(t)).slice(0, 2);
+  const card = t => {
+    const pos = t.status === 'up' ? '<b>🎤</b><small>Now</small>' : t.position ? `<b>${t.position}</b><small>in line</small>` : '<b>–</b>';
+    let eta = '';
+    if (t.status === 'up') eta = `<b>You're on!</b> Head to the stage`;
+    else if (t.position === 1 && state.nowSinging) eta = `<b>You're next!</b> ~${fmtMin(t.etaMs)}`;
+    else if (t.position === 1) eta = `<b>You're first!</b> The DJ will call you soon`;
+    else if (t.etaMs != null) eta = `Wait ~<b>${fmtMin(t.etaMs)}</b> · around ${fmtClock(t.etaMs)}`;
+    else if (t.note) eta = esc(t.note);
+    const cls = t.status === 'up' ? 'up' : live.includes(t) ? '' : 'faded';
+    return `<div class="ticket ${cls}">
+      <div class="pos">${pos}</div>
+      <div class="song-t"><span class="badge b-${t.status}">${LABEL[t.status]}</span><br>${esc(t.title)}</div>
+      ${['pending', 'queued'].includes(t.status) ? `<button class="cancel" data-cancel="${t.id}">Cancel</button>` : '<span></span>'}
+      <div class="eta">${eta || esc(t.artist)}</div>
+    </div>`;
+  };
+  $('#tickets').innerHTML = [...old.filter(() => !live.length), ...live].map(card).join('') +
+    (live.length ? `<div class="keepalive ${wakeOk ? 'ok' : ''}">${wakeOk ? '● Screen will stay on — we\'ll buzz you when you\'re up' : 'Keep this page open — we\'ll buzz you when you\'re up'}</div>` : '');
+  document.querySelector('main').style.paddingBottom = (40 + $('#tickets').offsetHeight) + 'px';
+  if (live.length) keepAwake(); else releaseAwake();
+}
+$('#tickets').addEventListener('click', async e => {
+  const id = e.target.dataset.cancel; if (!id) return;
+  if (!confirm('Cancel this request?')) return;
+  await fetch(`/api/ticket/${id}/cancel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ device }) });
+});
+
+// ---------- buzzer: vibrate, sound, flash, keep awake ----------
+function buzz(pattern) { try { navigator.vibrate && navigator.vibrate(pattern); } catch {} }
+
+let audioCtx = null, silentLoop = null;
+function unlockAlerts() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch {}
+  // A silent looping track keeps iPhone Safari's audio session (and our live connection) alive while the screen dims.
+  if (!silentLoop) {
+    silentLoop = new Audio(silentWav());
+    silentLoop.loop = true; silentLoop.volume = 0.01; silentLoop.setAttribute('playsinline', '');
+  }
+  silentLoop.play().catch(() => {});
+  if ('Notification' in window && Notification.permission === 'default' && window.isSecureContext) Notification.requestPermission().catch(() => {});
+  keepAwake();
+}
+function silentWav() {
+  const rate = 8000, n = rate; // one second of silence, 8-bit mono
+  const buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+  const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  w(36, 'data'); v.setUint32(40, n, true); for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+function chime(times = 3) {
+  if (!audioCtx) return;
+  try {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t0 = audioCtx.currentTime;
+    for (let k = 0; k < times; k++) [880, 1175, 1568].forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      const t = t0 + k * 0.9 + i * 0.14;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+      o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + 0.55);
+    });
+  } catch {}
+}
+
+let wakeLock = null, wakeOk = false;
+async function keepAwake() {
+  if (!('wakeLock' in navigator) || wakeLock || document.visibilityState !== 'visible') return;
+  try {
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeOk = true;
+    wakeLock.addEventListener('release', () => { wakeLock = null; wakeOk = false; });
+  } catch { wakeOk = false; }
+}
+function releaseAwake() { if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; } wakeOk = false; }
+
+let buzzTimer = null;
+function onAlert(a) {
+  const show = (icon, title, flash) => {
+    $('#aIcon').textContent = icon; $('#aTitle').textContent = title; $('#aText').textContent = a.text;
+    $('#alert').classList.add('show'); $('#alert').classList.toggle('flash', !!flash);
+  };
+  if (a.kind === 'accepted') { buzz([200, 100, 200]); chime(1); toast(a.text); }
+  else if (a.kind === 'next') { buzz([400, 150, 400]); chime(2); show('⏳', "You're next!", false); }
+  else if (a.kind === 'up') {
+    show('🎤', "You're up!", true); chime(3);
+    const pattern = [800, 200, 800, 200, 800];
+    buzz(pattern); clearInterval(buzzTimer);
+    let n = 0; buzzTimer = setInterval(() => { buzz(pattern); chime(1); if (++n > 10) clearInterval(buzzTimer); }, 4000);
+  } else if (a.kind === 'rejected') { buzz([100]); show('🙁', 'Request declined', false); }
+  if (document.visibilityState !== 'visible' && 'Notification' in window && Notification.permission === 'granted') {
+    try { new Notification(a.kind === 'up' ? "🎤 You're up!" : 'Karaoke', { body: a.text, tag: a.ticket, renotify: true, requireInteraction: a.kind === 'up' }); } catch {}
+  }
+}
+$('#aOk').onclick = () => { $('#alert').classList.remove('show'); clearInterval(buzzTimer); buzz(0); };
+function toast(t) {
+  const d = document.createElement('div'); d.className = 'notice'; d.style.cssText = 'position:fixed;top:12px;left:12px;right:12px;z-index:25;border-left-color:var(--accent2)';
+  d.textContent = '✅ ' + t; document.body.appendChild(d); setTimeout(() => d.remove(), 3500);
+}
+// Any tap re-arms sound after a phone reload.
+document.addEventListener('pointerdown', () => { if (!audioCtx) return; if (audioCtx.state === 'suspended') audioCtx.resume(); }, { passive: true });
+if (store.get('kq-name')) document.addEventListener('pointerdown', unlockAlerts, { once: true, passive: true });
+
+connect(); runSearch();
+</script>
+</body>
+</html>

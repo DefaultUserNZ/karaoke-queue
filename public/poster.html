@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karaoke Join Screen</title>
+<style>
+  :root { --bg: #120d1f; --panel: #1d1630; --line: #3a2f5c; --text: #fff; --muted: #c9bfe6; --accent: #ff3d8b; --accent2: #36e2c4; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { min-height: 100vh; display: flex; flex-direction: column; padding: 3vh 3vw; gap: 2.5vh; }
+  header { display: flex; align-items: center; justify-content: center; gap: 2vw; text-align: center; }
+  #logo { max-height: 16vh; max-width: 40vw; object-fit: contain; }
+  h1 { font-size: clamp(30px, 5.5vw, 84px); margin: 0; line-height: 1.05; letter-spacing: -.02em; }
+  h1 span { color: var(--accent); }
+  .tag { font-size: clamp(16px, 2vw, 30px); color: var(--muted); margin-top: .4em; }
+  .main { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3vw; align-items: center; }
+  .main.noLive { grid-template-columns: 1fr; justify-items: center; }
+  .cards { display: flex; gap: 2.5vw; justify-content: center; flex-wrap: wrap; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 2.2vh 1.6vw; text-align: center; width: min(34vw, 46vh); }
+  .step { display: inline-grid; place-items: center; width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--accent); font-weight: 800; margin-right: .4em; }
+  .card h2 { font-size: clamp(18px, 2.2vw, 34px); margin: 0 0 1.6vh; }
+  .qr { background: #fff; padding: 4%; border-radius: 16px; aspect-ratio: 1; width: 100%; }
+  .qr img, .qr canvas { width: 100% !important; height: auto !important; display: block; }
+  .detail { margin-top: 1.4vh; font-size: clamp(14px, 1.6vw, 26px); color: var(--muted); word-break: break-word; }
+  .detail b { color: var(--text); font-family: ui-monospace, Menlo, monospace; }
+  .live { align-self: stretch; display: flex; flex-direction: column; gap: 2vh; min-width: 0; }
+  .now { background: linear-gradient(135deg, #5a1650, #24185a); border-radius: 24px; padding: 3vh 2vw; }
+  .label { text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-size: clamp(12px, 1.3vw, 20px); font-weight: 700; }
+  .now .who { font-size: clamp(28px, 4.4vw, 72px); font-weight: 800; margin-top: .2em; line-height: 1.1; }
+  .now .what { font-size: clamp(18px, 2.2vw, 36px); color: var(--muted); }
+  .next { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 2.4vh 2vw; flex: 1; overflow: hidden; }
+  .next ol { margin: 1.2vh 0 0; padding: 0; list-style: none; counter-reset: n; }
+  .next li { counter-increment: n; display: flex; gap: 1vw; align-items: baseline; padding: 1vh 0; border-top: 1px solid #ffffff12; font-size: clamp(16px, 2vw, 32px); }
+  .next li::before { content: counter(n); color: var(--accent); font-weight: 800; width: 1.4em; flex: none; }
+  .next li b { white-space: nowrap; } .next li span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .footer { text-align: center; font-size: clamp(14px, 1.8vw, 28px); color: var(--muted); }
+  .footer b { color: var(--text); }
+  .msg { text-align: center; font-size: clamp(16px, 2vw, 30px); color: var(--accent2); }
+  .tools { position: fixed; right: 14px; bottom: 14px; display: flex; gap: 8px; opacity: 0; transition: opacity .3s; }
+  body:hover .tools { opacity: 1; }
+  .tools button { background: #ffffff1a; border: 1px solid #ffffff33; color: #fff; border-radius: 10px; padding: 8px 12px; font: inherit; cursor: pointer; }
+  @media (max-aspect-ratio: 1/1) { .main { grid-template-columns: 1fr; } .card { width: min(80vw, 40vh); } }
+  @media print {
+    @page { margin: 12mm; }
+    :root { --bg: #fff; --panel: #fff; --line: #bbb; --text: #000; --muted: #333; }
+    body { min-height: auto; padding: 0; gap: 8mm; }
+    .live, .tools, .msg { display: none !important; }
+    .main { grid-template-columns: 1fr; }
+    .card { width: 80mm; padding: 6mm; border-radius: 6mm; break-inside: avoid; }
+    .qr { border: 1px solid #ddd; }
+    .step { color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #logo { max-height: 35mm; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <img id="logo" alt="" hidden>
+    <div>
+      <h1 id="title">🎤 Sing <span>Karaoke!</span></h1>
+      <div class="tag" id="tagline"></div>
+    </div>
+  </header>
+
+  <div class="main" id="main">
+    <div class="cards">
+      <div class="card" id="wifiCard" hidden>
+        <h2><span class="step">1</span><span id="wifiTitle"></span></h2>
+        <div class="qr" id="wifiQr"></div>
+        <div class="detail" id="wifiCaption"></div>
+      </div>
+      <div class="card">
+        <h2><span class="step" id="joinStep">2</span><span id="joinTitle"></span></h2>
+        <div class="qr" id="joinQr"></div>
+        <div class="detail" id="joinCaption"></div>
+      </div>
+    </div>
+    <div class="live" id="live">
+      <div class="now"><div class="label">Now singing</div><div class="who" id="nowWho">Could be you!</div><div class="what" id="nowWhat">Scan the code to get in the queue</div></div>
+      <div class="next"><div class="label">Up next</div><ol id="upNext"></ol></div>
+    </div>
+  </div>
+  <div class="msg" id="msg"></div>
+  <div class="footer" id="footer" hidden></div>
+
+  <div class="tools"><button id="fs">⛶ Full screen (F)</button><button onclick="window.print()">🖨 Print</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+const printMode = params.has('print');
+let lastQr = {};
+
+// Wi-Fi QR format understood by iPhone and Android cameras.
+const wifiEsc = s => String(s).replace(/([\\;,:"])/g, '\\$1');
+const wifiString = w => `WIFI:T:${w.security === 'nopass' ? 'nopass' : w.security};S:${wifiEsc(w.ssid)};${w.security === 'nopass' ? '' : `P:${wifiEsc(w.password)};`}${w.hidden ? 'H:true;' : ''};`;
+
+function drawQr(el, text) {
+  if (lastQr[el.id] === text) return;
+  lastQr[el.id] = text; el.innerHTML = '';
+  try { new QRCode(el, { text, width: 600, height: 600, correctLevel: QRCode.CorrectLevel.M }); }
+  catch { el.textContent = 'QR needs internet once to load'; el.style.cssText += ';display:grid;place-items:center;color:#000'; }
+}
+
+function applyBranding(info) {
+  const logo = $('#logo');
+  if (info.logo) { if (logo.getAttribute('src') !== info.logo) logo.src = info.logo; logo.hidden = false; } else logo.hidden = true;
+  $('#title').innerHTML = info.venueName ? escapeHtml(info.venueName) : '🎤 Sing <span>Karaoke!</span>';
+  document.title = (info.venueName || 'Karaoke') + ' — Join';
+}
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function loadInfo() {
+  const info = await fetch('/api/info').then(r => r.json());
+  const url = (info.urls && info.urls[0]) || location.origin;
+  drawQr($('#joinQr'), url);
+  const w = info.wifi;
+  $('#wifiCard').hidden = !w;
+  $('#joinStep').hidden = !w;
+  if (w) drawQr($('#wifiQr'), wifiString(w));
+  // DJ-customised wording with {fill-ins}
+  const d = info.display || {};
+  const vals = { ssid: w?.ssid || '', password: w && w.security !== 'nopass' ? w.password : '', url: url.replace(/^https?:\/\//, '').replace(/\/$/, ''), venue: info.venueName || '' };
+  const fill = t => escapeHtml(t || '').split('\n')
+    // drop a line whose only fill-in is empty, e.g. "Password {password}" on an open network
+    .filter(line => !/\{(\w+)\}/.test(line) || line.replace(/\{(\w+)\}/g, (m, k) => vals[k] ?? m).trim() !== line.replace(/\{(\w+)\}/g, '').trim())
+    .map(line => line.replace(/\{(\w+)\}/g, (m, k) => k in vals ? `<b>${escapeHtml(vals[k])}</b>` : m)).join('<br>');
+  $('#tagline').innerHTML = fill(d.tagline);
+  $('#wifiTitle').innerHTML = fill(d.wifiTitle);
+  $('#wifiCaption').innerHTML = fill(d.wifiCaption);
+  $('#joinTitle').innerHTML = fill(d.joinTitle);
+  $('#joinCaption').innerHTML = fill(d.joinCaption);
+  $('#footer').innerHTML = fill(d.footer); $('#footer').hidden = !d.footer;
+  applyBranding(info);
+  renderLive(info);
+  return info;
+}
+
+function renderLive(s) {
+  $('#nowWho').textContent = s.nowSinging ? s.nowSinging.name : 'Could be you!';
+  $('#nowWhat').textContent = s.nowSinging ? `${s.nowSinging.title} — ${s.nowSinging.artist}` : 'Scan the code to get in the queue';
+  $('#upNext').innerHTML = (s.upNext || []).map(r => `<li><b>${escapeHtml(r.name)}</b><span>${escapeHtml(r.title)}</span></li>`).join('') ||
+    '<div style="padding-top:1vh;color:var(--muted);font-size:clamp(16px,2vw,32px)">The queue is empty — be the first!</div>';
+  $('#msg').textContent = s.message ? '📣 ' + s.message : '';
+}
+
+if (printMode) {
+  $('#live').hidden = true; $('#main').classList.add('noLive');
+  loadInfo().then(() => setTimeout(() => window.print(), 600));
+} else {
+  loadInfo();
+  // Live "now singing / up next", plus branding or Wi-Fi changes, pushed from the server.
+  let es;
+  const connect = () => {
+    es && es.close();
+    es = new EventSource('/api/events?device=display-' + Math.random().toString(36).slice(2));
+    let cfg = null;
+    es.onmessage = e => {
+      const m = JSON.parse(e.data); if (m.type !== 'state') return;
+      renderLive(m); applyBranding(m);
+      if (cfg !== null && cfg !== m.cfgVersion) loadInfo(); // DJ changed Wi-Fi or branding
+      cfg = m.cfgVersion;
+    };
+  };
+  connect();
+  setInterval(loadInfo, 60000); // picks up Wi-Fi / address changes
+}
+
+const fullscreen = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
+$('#fs').onclick = fullscreen;
+document.addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') fullscreen(); });
+document.addEventListener('dblclick', fullscreen);
+</script>
+</body>
+</html>

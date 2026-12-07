@@ -1,0 +1,18 @@
+# Edit the three lines marked ← then run:  docker compose up -d
+services:
+  karaoke:
+    build: .
+    image: karaoke-queue:latest
+    container_name: karaoke-queue
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - "/Volumes/Orico 256GB:/songs:ro"        # ← folder with your karaoke files (Windows e.g. "D:/Karaoke:/songs:ro")
+      - karaoke-data:/data
+    environment:
+      PUBLIC_URL: "http://192.168.1.93:8080"    # ← this computer's Wi-Fi address — what phones open / the QR code points to
+      HOST_SONGS_PATH: "/Volumes/Orico 256GB"   # ← same folder as above, so the DJ sees real file paths to copy
+      # DJ_PIN: "1234"                         # optional fixed PIN; otherwise see:  docker logs karaoke-queue
+volumes:
+  karaoke-data:

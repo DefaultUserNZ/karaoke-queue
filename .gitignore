@@ -1,0 +1,8 @@
+# your settings, queue, logo, song index and certificates
+data/
+# dependencies and build output (installers are attached to GitHub Releases instead)
+node_modules/
+dist/
+build/.icon-*
+.DS_Store
+*.log

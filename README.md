@@ -1,0 +1,174 @@
+# Karaoke Request Queue
+
+A "restaurant buzzer" for karaoke night. Singers scan a QR code, search the songbook on their phone,
+enter their name and join the queue. The DJ accepts and loads requests from a console. The singer's
+phone shows their place in line and an estimated wait, and buzzes when they're up.
+
+There are three ways to run it. Pick one. Phones always connect over the same Wi-Fi as the computer running it.
+
+| | Best for | File (in `dist/`) |
+|---|---|---|
+| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.0.0-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.0.0-mac-x64.dmg` (older Intel Macs) |
+| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.0.0-win-x64.exe` |
+| **Docker** | an always-on PC, server or NAS | `docker-compose.yml`, or `karaoke-queue-docker-amd64.tar` / `-arm64.tar` |
+
+## Mac app
+
+1. Open the `.dmg` and drag **Karaoke Queue** onto **Applications**.
+2. The first time, **right-click the app → Open → Open**. The app isn't notarized by Apple, so a normal double-click is blocked once. If it still won't open, go to System Settings → Privacy & Security and click **Open Anyway**.
+   If you copied the `.dmg` to another Mac and it says the app is "damaged", run this once:
+   ```bash
+   xattr -cr "/Applications/Karaoke Queue.app"
+   ```
+3. Allow incoming connections if macOS asks, so phones can reach it.
+
+## Windows app
+
+1. Run `Karaoke Queue-1.0.0-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
+2. Choose where to install it. It adds Start-menu and desktop shortcuts.
+3. When Windows Firewall asks, allow **Private networks**. Without that, phones can't connect.
+
+## Using the desktop app (Mac and Windows)
+
+- It opens straight into the DJ console, already logged in. Click **＋ Choose song folder** to pick your drive using the normal folder chooser.
+- The server runs while the app is open. Closing the DJ window asks whether to quit, because quitting disconnects phones. The app also keeps the computer from sleeping while it runs.
+- The **Karaoke** menu has:
+  - **DJ Console** (⌘/Ctrl+1)
+  - **Join Screen** (⌘/Ctrl+2)
+  - **Join Screen on Second Display** (⌘/Ctrl+3). This opens full screen on the TV or projector.
+  - **Print Join Poster**
+  - **Singer Address & DJ PIN** (to use the DJ console from a tablet or phone too)
+  - **Open Data Folder**
+- **Open** and **Finder/Explorer** on a request open the song file with whatever app your computer uses for that file type, so set your karaoke player as the default app for `.cdg`/`.mcg`/`.zip` files.
+- It uses port 8080, or the next free port if that one is busy. The singer address shown in the window title is always correct.
+- Settings, queue, logo and song list are stored in:
+  - Mac: `~/Library/Application Support/Karaoke Queue/data`
+  - Windows: `%APPDATA%\Karaoke Queue\data`
+
+## Docker
+
+Edit the three lines marked `←` in `docker-compose.yml`:
+- your songs folder
+- this computer's Wi-Fi address
+- the same songs folder again, so the DJ sees real file paths
+
+Then run:
+
+```bash
+docker compose up -d
+```
+
+Get the DJ PIN (or set `DJ_PIN` in the compose file):
+
+```bash
+docker logs karaoke-queue
+```
+
+The DJ console is at `http://<computer-address>:8080/dj`. The songs folder is mounted read-only at `/songs`. Settings and the queue are kept in the `karaoke-data` volume.
+
+In Docker, **Open/Finder** buttons are hidden because the container can't open apps on your computer. Use **Copy path** and load the file in your karaoke player.
+
+To use Docker on a machine without this source folder, copy the image `.tar` that matches the machine (most PCs and NAS boxes use `amd64`; Raspberry Pi and Apple Silicon use `arm64`) along with `docker-compose.yml`. Remove the `build: .` line from the compose file, then run:
+
+```bash
+docker load -i karaoke-queue-docker-amd64.tar
+```
+
+## Run from source (no install)
+
+Double-click `start.command` on a Mac, or run:
+
+```bash
+node server.js
+```
+
+Song folders, port and PIN can be set at the top of `start.command` or as environment variables (`KARAOKE_ROOTS`, `PORT`, `DJ_PIN`, `DATA_DIR`).
+
+## Rebuilding the installers
+
+```bash
+npm install
+```
+
+```bash
+npm run dist:mac
+```
+
+```bash
+npm run dist:win
+```
+
+```bash
+docker build -t karaoke-queue .
+```
+
+Both desktop builds run on this Mac; Windows doesn't need Wine. The Mac app is ad-hoc signed. For one-click opening on other Macs you'd need an Apple Developer ID ($99/yr) to sign and notarize it, and a Windows code-signing certificate removes the SmartScreen warning.
+
+## How it works
+
+| Singer phone | DJ console |
+|---|---|
+| Search by title, artist or disc number. Typos are tolerated. Tap an artist name to see all of their songs | New requests glow and ding |
+| Tap a song, enter a name, then **Send request** | **Accept**: the phone buzzes briefly ("in the queue") |
+| Ticket shows *position in line*, *wait in minutes* and *approximate clock time* | Reorder with ⤒ ↑ ↓, or **Decline** with an optional note |
+| "You're next!" buzz when they are next in line | **🎤 Load**: marks the song on stage, copies its file path and buzzes the singer |
+| Full-screen flashing **You're up!** alert, vibration and chime, repeated until tapped | **▶ Open** opens the file in your karaoke player. **Finder** shows the file. **Copy path** copies it |
+| Can cancel their own request | **✓ Finished** or **Finish & load next** |
+
+Other features:
+- **Wait estimates** use the "minutes per singer" setting at first. After 3 songs they switch to the real average time between Loads.
+- **Settings**: pause new requests, broadcast a message to every phone, add walk-up singers by hand, and rescan the drive after adding songs.
+- The queue survives a restart because it is saved in `data/queue.json`.
+- Limits: 2 active songs per phone, and the same phone cannot request the same song twice.
+
+## DJ console extras
+
+- **Song folders**: click **＋ Add drive / folder** to browse the Mac's drives (everything under `/Volumes`, plus your home folder) and pick any folder. Sub-folders are scanned too. You can list several folders, remove one with ✕, and press **↻ Rescan** after copying in new songs. The choice is saved in `data/config.json`, so it persists across restarts. When a folder is added or removed, the list is rebuilt straight away.
+- **Branding & Wi-Fi**: set a venue or show name and upload a PNG or JPG logo (up to 5 MB). Phones and the join screen update live. Enter the guest Wi-Fi name, password and security type to get a "join Wi-Fi" QR code that iPhone and Android cameras recognise. Because it is shown on a public screen, use a guest network.
+- **Join screen** (`/poster`) shows the Wi-Fi QR (step 1), the request-page QR (step 2), the singer now on stage and the next 6 singers, all updating live.
+  - **🖥 Second screen** opens it on your second monitor or TV. Chrome and Edge ask once for permission to place windows on other screens. Other browsers open a window for you to drag across. Press **F** or double-click for full screen.
+  - **Open display** opens it in a normal tab.
+  - **🖨 Print** opens a print layout with just the logo, the two QR codes and the Wi-Fi details.
+- **Join screen text** (DJ console panel): edit the line under the title, each QR card's heading and the text under it, and an optional bottom line. You can use the fill-ins `{ssid}`, `{password}`, `{url}` and `{venue}`, which are shown in bold. A line whose fill-in is empty is hidden; for example, "Password {password}" disappears on an open network. You can also set your own **request page address** for the QR code, such as a friendlier name or an internet link. If you leave it blank, the Mac's Wi-Fi address is used.
+- **Why there are two QR codes:** a phone handles one action per QR code. A Wi-Fi code only joins the network and cannot also open a web page. To get a single scan, see "One-scan options" below.
+- The QR codes are drawn by a small library loaded from the internet (cdnjs), so the Mac needs internet the first time the page opens. Phones do not need internet.
+
+## The song index
+
+`indexer.js` walks the drive and pairs `.mp3` files with `.cdg`/`.mcg` files (and also takes `.zip`/video karaoke files).
+Most songs on the Orico drive are numbered (`00001.mp3` + `00001.mcg`), so names are read from the catalog files in each folder:
+`*.mpl` playlists (full names), `Juke*.txt` and `Scdg.cfg`. Files named like `SF12312 Artist - Title` or `Artist - Title` are parsed from the filename.
+
+The `Karaoke` folder is an older copy of `_ALL SONGS_KARAOKE_DEC 2013`, so duplicate copies are hidden:
+about 10,400 file pairs reduce to **4,836 unique songs**. The index is cached in `data/index.json`.
+Press **Rescan drive** on the DJ console after adding songs.
+
+To test the indexer alone:
+
+```bash
+node indexer.js "/Volumes/Orico 256GB"
+```
+
+## Keeping phones awake and buzzing: limits
+
+- **Vibration** works on Android (Chrome or Firefox). iPhones do not allow websites to vibrate, so iPhones get the full-screen flashing alert and a chime instead.
+- **Screen stay-awake** (Wake Lock) needs a secure page. Over plain `http://` on the Wi-Fi, the page works around this by playing a silent audio loop after the singer taps Send, and it reconnects instantly when the phone is unlocked. It shows the right status as soon as the screen comes back on. Singers should keep the page open.
+- For a true stay-awake, set `HTTPS_PORT=8443` in `start.command`. A self-signed certificate is created in `data/`. Phones show a one-time "not private" warning that the singer must accept. After that the screen stays on while they have a song queued, and Android can also show a notification.
+
+## Files
+
+- `server.js`: web server, queue, live updates (Server-Sent Events), wait estimates
+- `indexer.js`: drive scanner and catalog reader
+- `public/index.html`: singer page
+- `public/dj.html`: DJ console
+- `public/poster.html`: QR poster
+- `data/`: index cache, saved queue, settings, logo and the optional certificate (when run from source)
+- `desktop/`: the Mac/Windows app wrapper (Electron)
+- `build/`: app icon and packaging helper
+- `Dockerfile`, `docker-compose.yml`: Docker image
+- `dist/`: built installers and Docker images
+
+## One-scan options
+
+1. **Captive portal**: if the venue router supports a splash or captive-portal page (UniFi, Omada, OpenWrt and most hospitality routers do), set its portal URL to the request page. Guests scan only the Wi-Fi QR, and the phone pops the song search open automatically. Note that the iPhone's pop-up portal browser is limited, so guests may need to tap "open in Safari" for the buzzer to keep working.
+2. **Make the request page reachable from the internet** (for example with a Cloudflare Tunnel), and put that address in "Request page address". One QR then works on mobile data, with no Wi-Fi needed. This needs a stronger DJ PIN, or DJ access limited to this Mac.
