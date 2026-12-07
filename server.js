@@ -320,7 +320,7 @@ function hostPath(p) {
 }
 
 // The desktop app replaces these with its own (Electron shell) versions.
-const hooks = { openPath: null, revealPath: null };
+const hooks = { openPath: null, revealPath: null, ensurePlayer: null }; // ensurePlayer: desktop app opens the player window when a song is loaded
 
 function openFile(r, mode) {
   if (CONFIG.inDocker) return { error: 'Open/Finder are not available in Docker — use Copy path' };
@@ -345,11 +345,13 @@ function openFile(r, mode) {
 // ---------- built-in karaoke player ----------
 // One "main" player window plays the audio; any number of "screen" windows show the lyrics in sync.
 // The main player reports its position; screens follow that clock.
-const PLAYER_DEFAULTS = { onLoad: 'builtin', app: 'default', customPath: '', customArgs: '{file}', autoFinish: true, fullscreen: true, autoPlay: false };
+const PLAYER_DEFAULTS = { onLoad: 'builtin', app: 'default', customPath: '', customArgs: '{file}', autoFinish: true, fullscreen: true, autoPlay: false,
+  audioDevice: '', audioDeviceLabel: '', autoOpenPlayer: true };
 saved.player = { ...PLAYER_DEFAULTS, ...(saved.player || {}) };
 
 const playerClients = new Set(); // { res, role, id }
-let player = { loadId: 0, requestId: null, kind: null, title: '', artist: '', singer: '', status: 'idle', position: 0, duration: 0, at: Date.now(), volume: 1, error: '' };
+let player = { loadId: 0, requestId: null, kind: null, title: '', artist: '', singer: '', status: 'idle', position: 0, duration: 0, at: Date.now(), volume: 1, error: '', notice: '',
+  outputs: [], sink: { ok: true, label: '', error: '' } }; // outputs/sink: the main player window's sound devices
 
 const MEDIA_TYPES = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.mkv': 'video/x-matroska', '.webm': 'video/webm', '.mov': 'video/quicktime', '.cdg': 'application/octet-stream' };
 const VIDEO_EXT = /\.(mp4|mkv|webm|mov|avi|mpg|mpeg|wmv|vob)$/i;
@@ -450,8 +452,11 @@ function broadcastPlayer(extra) {
 function loadIntoPlayer(r, { autoPlay = saved.player.autoPlay } = {}) {
   const media = resolveMedia(r);
   player = { ...player, loadId: player.loadId + 1, requestId: r.id, kind: media.kind, title: r.title, artist: r.artist, singer: r.name,
-    status: media.kind === 'cdg' || media.kind === 'video' ? 'loaded' : 'error', position: 0, duration: 0, at: Date.now(),
-    error: media.kind === 'mcg' ? 'This song only has a CAVS .mcg lyric file — play it in an external app.' : media.kind === 'missing' ? 'Song file not found — is the drive connected?' : '' };
+    status: media.kind === 'cdg' || media.kind === 'video' || (media.kind === 'mcg' && media.audio) ? 'loaded' : 'error', position: 0, duration: 0, at: Date.now(),
+    // CAVS .mcg lyrics are a closed format: play the music and show the song title instead of lyrics.
+    notice: media.kind === 'mcg' ? 'Lyrics for this song are in a CAVS .mcg file, which can’t be shown — music only' : '',
+    error: media.kind === 'mcg' && !media.audio ? 'This song has no MP3 next to its .mcg file' : media.kind === 'missing' ? 'Song file not found — is the drive connected?' : '' };
+  if (!playerCounts().main && saved.player.autoOpenPlayer && hooks.ensurePlayer) hooks.ensurePlayer();
   broadcastPlayer(autoPlay && player.status === 'loaded' ? { type: 'cmd', cmd: 'play', delay: 8 } : null);
 }
 function stopPlayer() {
@@ -474,6 +479,7 @@ function playerReport(b) {
   player.at = Date.now();
   if (b.error) player.error = String(b.error).slice(0, 200);
   // Only a song that actually played counts as finished (guards against a stray 'ended' right after loading).
+  if (b.sink) player.sink = { ok: !!b.sink.ok, label: String(b.sink.label || '').slice(0, 120), error: String(b.sink.error || '').slice(0, 200) };
   if (player.status === 'ended' && prev !== 'ended' && saved.player.autoFinish && player.position > 5) {
     const cur = current();
     if (cur && cur.id === player.requestId) { finishCurrent(); broadcast([]); }
@@ -486,15 +492,12 @@ function playerReport(b) {
 // External karaoke apps
 function knownApps() {
   const plat = process.platform, la = env.LOCALAPPDATA || '', pf = env.ProgramFiles || 'C:\\Program Files', pf86 = env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
-  const cands = plat === 'darwin' ? {
-    vlc: ['/Applications/VLC.app'], karafun: ['/Applications/KaraFun.app', '/Applications/KaraFun Player.app'],
-    openkj: ['/Applications/OpenKJ.app'],
-  } : plat === 'win32' ? {
-    vlc: [`${pf}\\VideoLAN\\VLC\\vlc.exe`, `${pf86}\\VideoLAN\\VLC\\vlc.exe`],
-    karafun: [`${la}\\Programs\\KaraFun\\KaraFun.exe`, `${pf86}\\KaraFun\\KaraFun.exe`, `${pf}\\KaraFun\\KaraFun.exe`],
-    openkj: [`${pf}\\OpenKJ\\OpenKJ.exe`, `${pf86}\\OpenKJ\\OpenKJ.exe`],
-  } : { vlc: ['/usr/bin/vlc', '/snap/bin/vlc'] };
-  const names = { vlc: 'VLC', karafun: 'KaraFun', openkj: 'OpenKJ' };
+  // Only apps that load a song handed to them on the command line. OpenKJ and KaraFun ignore files
+  // passed this way (they only load from their own song lists), so they are not offered.
+  const cands = plat === 'darwin' ? { vlc: ['/Applications/VLC.app'] }
+    : plat === 'win32' ? { vlc: [`${pf}\\VideoLAN\\VLC\\vlc.exe`, `${pf86}\\VideoLAN\\VLC\\vlc.exe`] }
+    : { vlc: ['/usr/bin/vlc', '/snap/bin/vlc'] };
+  const names = { vlc: 'VLC' };
   const out = [{ id: 'default', name: 'System default app', found: true }];
   for (const [id, paths] of Object.entries(cands)) {
     const p = paths.find(x => { try { return fs.existsSync(x); } catch { return false; } });
@@ -522,10 +525,6 @@ function launchExternal(r) {
     if (mac && lastVlc && lastVlc.exitCode === null) { try { lastVlc.kill(); } catch {} }
     const child = spawnDetached(bin, args);
     if (mac) lastVlc = child;
-    return { ok: true };
-  }
-  if ((app.id === 'karafun' || app.id === 'openkj') && app.path) {
-    if (mac) execFile('open', ['-a', app.path, file], done); else spawnDetached(app.path, [file]);
     return { ok: true };
   }
   if (app.id === 'custom' && s.customPath) {
@@ -631,6 +630,14 @@ async function handle(req, res) {
       req.on('close', () => { playerClients.delete(c); broadcastPlayer(); });
       broadcastPlayer();
       return;
+    }
+    if (p === '/api/player/outputs' && req.method === 'POST') { // main player lists its sound devices
+      if (!djAuthed(req, url)) return json(req, res, 401, { error: 'Wrong PIN' });
+      const b = await readBody(req);
+      player.outputs = (Array.isArray(b.outputs) ? b.outputs : []).slice(0, 30).map(o => ({ id: String(o.id || '').slice(0, 200), label: String(o.label || '').slice(0, 120) }));
+      if (b.sink) player.sink = { ok: !!b.sink.ok, label: String(b.sink.label || '').slice(0, 120), error: String(b.sink.error || '').slice(0, 200) };
+      broadcastPlayer();
+      return json(req, res, 200, { ok: true });
     }
     if (p === '/api/player/report' && req.method === 'POST') {
       if (!djAuthed(req, url)) return json(req, res, 401, { error: 'Wrong PIN' });
@@ -797,7 +804,8 @@ async function handle(req, res) {
         if (typeof b.app === 'string') s.app = b.app.slice(0, 40);
         if (typeof b.customPath === 'string') s.customPath = b.customPath.slice(0, 500);
         if (typeof b.customArgs === 'string') s.customArgs = b.customArgs.slice(0, 300);
-        for (const k of ['autoFinish', 'fullscreen', 'autoPlay']) if (typeof b[k] === 'boolean') s[k] = b[k];
+        for (const k of ['autoFinish', 'fullscreen', 'autoPlay', 'autoOpenPlayer']) if (typeof b[k] === 'boolean') s[k] = b[k];
+        if (typeof b.audioDevice === 'string') { s.audioDevice = b.audioDevice.slice(0, 200); s.audioDeviceLabel = String(b.audioDeviceLabel || '').slice(0, 120); }
         saveConfig(); broadcastPlayer();
         return json(req, res, 200, { ok: true });
       }
@@ -891,4 +899,4 @@ const ready = new Promise(resolve => server.listen(CONFIG.port, () => {
   console.log(`   DJ console:       ${djUrl}    PIN: ${CONFIG.pin}\n`);
 }));
 
-module.exports = { CONFIG, hooks, ready, server, lanUrls, addRoot: dir => { if (!CONFIG.roots.includes(dir)) { CONFIG.roots = [...CONFIG.roots, dir]; saveConfig(); rescan(); broadcast([]); } } };
+module.exports = { CONFIG, hooks, ready, server, lanUrls, playerSettings: () => saved.player, addRoot: dir => { if (!CONFIG.roots.includes(dir)) { CONFIG.roots = [...CONFIG.roots, dir]; saveConfig(); rescan(); broadcast([]); } } };

@@ -32,6 +32,8 @@
   #sound button { font: inherit; font-size: 26px; padding: 20px 40px; border-radius: 99px; border: 0; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
   #badge { position: fixed; top: 10px; right: 12px; font-size: 12px; color: #fff8; background: #0006; padding: 4px 8px; border-radius: 6px; opacity: 0; transition: opacity .3s; z-index: 6; }
   body.showCursor #badge { opacity: 1; }
+  #allowOut { position: fixed; bottom: 12px; right: 12px; z-index: 6; font: inherit; font-size: 13px; padding: 8px 12px; border-radius: 8px; border: 1px solid #fff3; background: #000a; color: #fff; cursor: pointer; }
+  .note { color: var(--muted); font-size: clamp(14px, 1.8vw, 26px); max-width: 70vw; }
   .err { color: #ffb547; font-size: clamp(18px, 2.4vw, 36px); max-width: 70vw; }
 </style>
 </head>
@@ -57,6 +59,15 @@
   <div class="err" id="tErr" hidden></div>
 </div>
 
+<!-- music-only songs (CAVS .mcg lyrics can't be drawn) -->
+<div class="card" id="musicOnly" hidden>
+  <div class="label">Now singing</div>
+  <div class="big" id="mSinger"></div>
+  <div class="song" id="mSong"></div>
+  <div class="note" id="mNote"></div>
+</div>
+
+<button id="allowOut" hidden>🔈 Allow choosing the sound output</button>
 <div id="sound" hidden><button>🔊 Click to enable sound</button></div>
 <div id="badge"></div>
 
@@ -92,7 +103,7 @@ async function onState(m) {
   const prev = P; P = m.player;
   renderIdle(m);
   if (P.loadId !== loadedId) await loadSong();
-  if (isMain) { audio.volume = P.volume; video.volume = P.volume; }
+  if (isMain) { audio.volume = P.volume; video.volume = P.volume; applySink(); }
   showCards();
   if (!isMain && P.kind === 'video') syncVideo();
 }
@@ -102,6 +113,10 @@ async function loadSong() {
   clearCountdown();
   audio.pause(); video.pause(); video.hidden = true; $('#stage').hidden = false;
   cdg.load(new ArrayBuffer(0));
+  if (P.requestId && P.kind === 'mcg' && P.status !== 'error') { // music only
+    if (isMain) { audio.src = media('audio'); audio.load(); audio.addEventListener('loadedmetadata', report, { once: true }); }
+    return;
+  }
   if (!P.requestId || (P.kind !== 'cdg' && P.kind !== 'video')) { audio.removeAttribute('src'); return; }
   if (P.kind === 'video') {
     video.src = media('video'); video.hidden = false; $('#stage').hidden = true;
@@ -121,6 +136,9 @@ function showCards() {
   $('#idle').hidden = !!loaded;
   const waiting = loaded && (P.status === 'loaded' || P.status === 'error');
   $('#title').hidden = !waiting;
+  const musicOnly = loaded && !waiting && P.kind === 'mcg';
+  $('#musicOnly').hidden = !musicOnly;
+  if (musicOnly) { $('#mSinger').textContent = P.singer; $('#mSong').innerHTML = `<b>${esc(P.title)}</b> — ${esc(P.artist)}`; $('#mNote').textContent = 'Lyrics aren’t available for this song — sing along!'; }
   if (waiting) {
     $('#tSinger').textContent = P.singer;
     $('#tSong').innerHTML = `<b>${esc(P.title)}</b> — ${esc(P.artist)}`;
@@ -186,6 +204,50 @@ if (isMain) {
   $('#sound').onclick = () => { $('#sound').hidden = true; play(); };
 }
 
+// ---------- sound output device (main player only) ----------
+// The DJ picks a device in the console; the player matches it by id, then by name (ids can change
+// between sessions), and falls back to the system default if it's unplugged.
+let outputs = [], sinkWanted = null;
+async function listOutputs() {
+  if (!isMain || !navigator.mediaDevices?.enumerateDevices) return;
+  const all = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  const outs = all.filter(d => d.kind === 'audiooutput');
+  const named = outs.some(d => d.label);
+  $('#allowOut').hidden = named || !outs.length;
+  outputs = outs.filter(d => d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications').map(d => ({ id: d.deviceId, label: d.label || 'Sound output' }));
+  sinkWanted = null; // re-check the match
+  await applySink(true);
+}
+async function applySink(forceReport) {
+  if (!isMain || typeof audio.setSinkId !== 'function') {
+    if (isMain && forceReport) postOutputs({ ok: true, label: 'System default', error: 'This browser can’t choose a sound output — use the desktop app or Chrome/Edge' });
+    return;
+  }
+  const st = P.settings || {};
+  const want = st.audioDevice || '', wantLabel = st.audioDeviceLabel || '';
+  const key = want + '|' + wantLabel + '|' + outputs.length;
+  if (key === sinkWanted && !forceReport) return;
+  sinkWanted = key;
+  const dev = want ? outputs.find(o => o.id === want) || outputs.find(o => wantLabel && o.label === wantLabel) : null;
+  let sink = { ok: true, label: dev ? dev.label : 'System default', error: '' };
+  if (want && !dev) sink = { ok: false, label: 'System default', error: `“${wantLabel || 'Chosen device'}” isn’t connected — using the system default` };
+  try { await audio.setSinkId(dev ? dev.id : ''); await video.setSinkId(dev ? dev.id : ''); }
+  catch (e) { sink = { ok: false, label: 'System default', error: `Couldn’t use “${dev ? dev.label : ''}”: ${e.message}` }; try { await audio.setSinkId(''); await video.setSinkId(''); } catch {} }
+  postOutputs(sink);
+}
+function postOutputs(sink) {
+  fetch(`/api/player/outputs?pin=${encodeURIComponent(pin)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ outputs, sink }) }).catch(() => {});
+}
+if (isMain && navigator.mediaDevices) {
+  navigator.mediaDevices.addEventListener?.('devicechange', listOutputs);
+  // Browsers hide device names until the page may use the microphone; one click unlocks the list.
+  $('#allowOut').onclick = async () => {
+    try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch {}
+    listOutputs();
+  };
+}
+
 // ---------- lyrics screens follow the main player's clock ----------
 function estimatedTime() {
   if (isMain) return P.kind === 'video' ? video.currentTime : audio.currentTime;
@@ -220,7 +282,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 async function pinOk(p) { try { const r = await fetch('/api/dj/login', { method: 'POST', headers: { 'X-DJ-Pin': p } }).then(r => r.json()); return !r.error; } catch { return false; } }
 (async () => {
-  if (pin && await pinOk(pin)) { sessionStorage.setItem('kq-pin', pin); connect(); return; }
+  if (pin && await pinOk(pin)) { sessionStorage.setItem('kq-pin', pin); connect(); if (isMain) setTimeout(listOutputs, 500); return; }
   document.body.innerHTML = `<form class="card" id="pinForm" style="display:block;cursor:auto"><h2 style="margin:0 0 10px">${isMain ? 'Karaoke player' : 'Lyrics screen'}</h2>
     <p style="opacity:.7">Enter the DJ PIN to show lyrics on this screen.</p>
     <input id="pinIn" type="password" inputmode="numeric" autofocus style="font-size:28px;text-align:center;letter-spacing:.3em;width:200px;padding:10px;border-radius:10px;border:0">

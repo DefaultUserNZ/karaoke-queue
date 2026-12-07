@@ -1,6 +1,6 @@
 // Desktop app (Mac + Windows): runs the karaoke server inside the app and opens the DJ console.
 'use strict';
-const { app, BrowserWindow, dialog, shell, ipcMain, screen, Menu, powerSaveBlocker, clipboard } = require('electron');
+const { app, BrowserWindow, dialog, shell, ipcMain, screen, Menu, powerSaveBlocker, clipboard, session } = require('electron');
 const path = require('path');
 const net = require('net');
 
@@ -91,7 +91,7 @@ const displayName = (d, i) => `${d.label || `Display ${i + 1}`} (${d.size.width}
 function usedDisplayIds() {
   return new Set([mainPlayer, ...screenPlayers].filter(Boolean).map(w => screen.getDisplayMatching(w.getBounds()).id));
 }
-function openPlayer(role, displayId) {
+function openPlayer(role, displayId, { quiet = false } = {}) {
   role = role === 'main' ? 'main' : 'screen';
   const displays = screen.getAllDisplays(), primary = screen.getPrimaryDisplay();
   let target = displays.find(d => d.id === displayId);
@@ -106,11 +106,14 @@ function openPlayer(role, displayId) {
   }
   const full = target && target.id !== primary.id;
   const win = new BrowserWindow({
+    show: false,
     ...(target ? { x: target.bounds.x + 40, y: target.bounds.y + 40, width: Math.min(1280, target.bounds.width - 80), height: Math.min(760, target.bounds.height - 80) } : { width: 1280, height: 760 }),
     title: role === 'main' ? 'Karaoke Player' : 'Karaoke Lyrics Screen', backgroundColor: '#000000', autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
   });
   if (full) { win.setBounds(target.bounds); win.setFullScreen(true); }
+  // Opened automatically on the DJ's only screen: don't jump in front of the console.
+  if (quiet && !full) win.showInactive(); else win.show();
   guardNavigation(win);
   win.loadURL(`${base}/player?role=${role}#pin=${kq.CONFIG.pin}`);
   if (role === 'main') { mainPlayer = win; win.on('closed', () => { mainPlayer = null; }); }
@@ -193,7 +196,15 @@ app.whenReady().then(async () => {
   await kq.ready;
   base = `http://localhost:${kq.CONFIG.port}`;
   powerSaveBlocker.start('prevent-app-suspension'); // keep serving phones while the Mac/PC is idle
+  // Let the player list sound outputs by name and send audio to the chosen one.
+  const local = origin => { try { return new URL(origin).origin === base; } catch { return false; } };
+  // Only the app's own pages are ever shown in its windows (see guardNavigation).
+  session.defaultSession.setPermissionCheckHandler((_wc, _perm, origin) => local(origin));
+  session.defaultSession.setPermissionRequestHandler((wc, _perm, cb, details) => cb(local(details.requestingUrl || wc.getURL())));
+  kq.hooks.ensurePlayer = () => openPlayer('main', undefined, { quiet: true });
   buildMenu();
+  // Lyrics on the second screen from the start, when there is one.
+  if (kq.playerSettings().autoOpenPlayer && screen.getAllDisplays().length > 1) openPlayer('main', undefined, { quiet: true });
   for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, buildMenu);
   openDj();
 });

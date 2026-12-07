@@ -26,8 +26,8 @@ There are three ways to run it. Pick one. Phones always connect over the same Wi
 
 | | Best for | Download (from [Releases](../../releases/latest)) |
 |---|---|---|
-| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.1.0-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.1.0-mac-x64.dmg` (older Intel Macs) |
-| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.1.0-win-x64.exe` |
+| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.2.0-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.2.0-mac-x64.dmg` (older Intel Macs) |
+| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.2.0-win-x64.exe` |
 | **Docker** | an always-on PC, server or NAS | `docker-compose.yml`, or `karaoke-queue-docker-amd64.tar` / `-arm64.tar` |
 
 ## Mac app
@@ -42,7 +42,7 @@ There are three ways to run it. Pick one. Phones always connect over the same Wi
 
 ## Windows app
 
-1. Run `Karaoke Queue-1.1.0-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
+1. Run `Karaoke Queue-1.2.0-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
 2. Choose where to install it. It adds Start-menu and desktop shortcuts.
 3. When Windows Firewall asks, allow **Private networks**. Without that, phones can't connect.
 
@@ -153,19 +153,19 @@ Other features:
 
 ## Karaoke player
 
-The app has its own player, modelled on how the free karaoke hosts (OpenKJ, KaraFun Player, VLC, PyKaraoke) work: one window plays the music and draws the CD+G lyrics, and any number of extra screens mirror the lyrics.
+The built-in player is the main way to run the show. One **player window** plays the song's sound (MP3, or the soundtrack of an MP4/video) through the sound output you choose and shows the lyrics or video. Any number of extra **lyrics screens** copy it in sync.
 
-- **🎤 Open player** (DJ console ▸ Karaoke player, or the desktop app's **Player** menu, ⌘4) opens the **main player**. It plays the MP3 and shows the lyrics. Put it on the stage TV.
-- **＋ Lyrics screen** (⌘5) adds a lyrics-only screen that follows the main player's clock. In the desktop app, **Player ▸ Add Lyrics Screen on** picks a display and opens full screen there. Any phone, tablet or smart-TV browser on the Wi-Fi can also open `http://<this computer>:8080/player` and enter the DJ PIN.
+- **Second screen, automatically:** in the desktop app, the player opens full screen on your second display (TV or projector) at startup, and again whenever you press **Load** if it was closed. Turn this off under Karaoke player ▸ *Open the player on the second screen when I press Load*.
+- **Sound output:** Karaoke player ▸ *Sound output* lists the sound devices of the computer running the player (built-in speakers, USB audio interface, mixer, HDMI to the TV, and so on). "System default" follows the computer's own setting. The choice is remembered by name. If that device is unplugged, the player falls back to the system default and the DJ console shows a warning. The desktop app lists devices straight away. In Chrome or Edge, click **Allow choosing the sound output** on the player window once, because browsers hide device names until you allow it.
+- **Lyrics preview:** the Now Singing card shows a small live copy of the lyrics screen, so you can see what the singer sees.
+- **Controls:** ▶ Play / ⏸ Pause (or the **Space** bar), ⏮ restart, ■ Stop, seek bar and volume.
+- **More screens:** **＋ Lyrics screen** (⌘5), or **Player ▸ Add Lyrics Screen on** in the desktop app to pick a display. Any phone, tablet or smart-TV browser on the Wi-Fi can also open `http://<this computer>:8080/player` and enter the DJ PIN.
 - Press **F** or double-click a player window for full screen. Between songs the screens show the logo, venue name, "Coming up" list and the request address. When a song is loaded they show "Next up: singer — song".
-- **Now singing** gets transport controls: ▶ Play / ⏸ Pause, ⏮ restart, ■ Stop, a seek bar, and volume.
-- **When I press Load**: play in the built-in player, open in an external app, or do nothing.
-- **Finish the singer when the song ends** marks the singer done and returns the screens to "Coming up".
-- **Start playing after an 8-second countdown** gives the singer time to reach the mic.
+- **Finish the singer when the song ends** marks the singer done and returns the screens to "Coming up". **Start playing after an 8-second countdown** gives the singer time to reach the mic.
 
-**Formats:** MP3+CDG, ZIP (MP3+CDG inside; unpacked to `data/cache` on first play) and MP4/video files play in the built-in player: 4,692 of the 4,836 songs on the Orico drive. **144 songs only have a CAVS `.mcg` lyric file**, a closed, compressed format that only CAVS software reads. These are marked **MCG · app only** in the queue. The player shows a message for them, so use an external app.
+**Formats:** MP3+CDG, ZIP (MP3+CDG inside; unpacked to `data/cache` on first play), and MP4 and other video files play with lyrics or video: 4,692 of the 4,836 songs on the Orico drive. **144 songs only have a CAVS `.mcg` lyric file**, a closed, compressed format that only CAVS software reads. For those the player plays the MP3 and shows the singer and song title instead of lyrics. They're marked **MCG · music only** in the queue.
 
-**External apps:** pick VLC, KaraFun, OpenKJ, the system default, or **Other app…** with your own path and an argument template using `{file}`, `{lyrics}`, `{audio}`, `{video}` and `{folder}`. VLC is given the CDG with the MP3 as its sound track (`:input-slave=`), so lyrics and music play together. On Windows the same VLC window is reused. On Mac the previous VLC opened by the app is closed first. External apps aren't available in Docker; use the built-in player there.
+**External apps:** the only external player offered is **VLC**, which is given the CDG with the MP3 as its sound track, so lyrics and music play together. You can also choose the system default app, or **Other app…** with your own path and an argument template using `{file}`, `{lyrics}`, `{audio}`, `{video}` and `{folder}`. OpenKJ and KaraFun aren't offered: they only play songs from their own song lists and ignore a file handed to them by another program, so they would open empty. External apps aren't available in Docker.
 
 ## The song index
 
