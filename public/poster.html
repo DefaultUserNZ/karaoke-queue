@@ -8,44 +8,59 @@
   :root { --bg: #120d1f; --panel: #1d1630; --line: #3a2f5c; --text: #fff; --muted: #c9bfe6; --accent: #ff3d8b; --accent2: #36e2c4; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text);
+  /* Everything is sized in --u, a share of the screen's short side. A script picks --k, the largest scale
+     at which the whole screen fits with no scrolling — on 1080p, 4K, landscape or portrait. */
+  :root { --k: 1; --u: calc(var(--k) * 1vmin); }
+  html { height: 100%; overflow: hidden; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  body { min-height: 100vh; display: flex; flex-direction: column; padding: 3vh 3vw; gap: 2.5vh; }
-  header { display: flex; align-items: center; justify-content: center; gap: 2vw; text-align: center; }
-  #logo { max-height: 16vh; max-width: 40vw; object-fit: contain; }
-  h1 { font-size: clamp(30px, 5.5vw, 84px); margin: 0; line-height: 1.05; letter-spacing: -.02em; }
+  body { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: calc(var(--u) * 2.5) calc(var(--u) * 3); gap: calc(var(--u) * 2.2); }
+  header { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 2.5); text-align: center; flex-wrap: wrap; }
+  #logo { max-height: calc(var(--u) * 14); max-width: 40vw; object-fit: contain; }
+  h1 { font-size: calc(var(--u) * 7); margin: 0; line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; }
   h1 span { color: var(--accent); }
-  .tag { font-size: clamp(16px, 2vw, 30px); color: var(--muted); margin-top: .4em; }
-  .main { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3vw; align-items: center; }
+  .tag { font-size: calc(var(--u) * 2.4); color: var(--muted); margin-top: .4em; }
+  .main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: auto minmax(calc(var(--u) * 34), 1fr); gap: calc(var(--u) * 3); align-items: center; }
   .main.noLive { grid-template-columns: 1fr; justify-items: center; }
-  .cards { display: flex; gap: 2.5vw; justify-content: center; flex-wrap: wrap; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 2.2vh 1.6vw; text-align: center; width: min(34vw, 46vh); }
+  .cards { display: flex; gap: calc(var(--u) * 2.5); justify-content: center; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: calc(var(--u) * 2.4); padding: calc(var(--u) * 2); text-align: center; width: calc(var(--u) * 38); flex: none; }
   .step { display: inline-grid; place-items: center; width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--accent); font-weight: 800; margin-right: .4em; }
-  .card h2 { font-size: clamp(18px, 2.2vw, 34px); margin: 0 0 1.6vh; }
-  .qr { background: #fff; padding: 4%; border-radius: 16px; aspect-ratio: 1; width: 100%; }
+  .card h2 { font-size: calc(var(--u) * 3); margin: 0 0 calc(var(--u) * 1.6); }
+  .qr { background: #fff; padding: 5%; border-radius: calc(var(--u) * 1.6); aspect-ratio: 1; width: 100%; }
   .qr svg { width: 100% !important; height: auto !important; display: block; }
-  .detail { margin-top: 1.4vh; font-size: clamp(14px, 1.6vw, 26px); color: var(--muted); word-break: break-word; }
+  .detail { margin-top: calc(var(--u) * 1.4); font-size: calc(var(--u) * 2.3); color: var(--muted); overflow-wrap: anywhere; }
   .detail b { color: var(--text); font-family: ui-monospace, Menlo, monospace; }
-  .live { align-self: stretch; display: flex; flex-direction: column; gap: 2vh; min-width: 0; }
-  .now { background: linear-gradient(135deg, #5a1650, #24185a); border-radius: 24px; padding: 3vh 2vw; }
-  .label { text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-size: clamp(12px, 1.3vw, 20px); font-weight: 700; }
-  .now .who { font-size: clamp(28px, 4.4vw, 72px); font-weight: 800; margin-top: .2em; line-height: 1.1; }
-  .now .what { font-size: clamp(18px, 2.2vw, 36px); color: var(--muted); }
-  .next { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 2.4vh 2vw; flex: 1; overflow: hidden; }
-  .next ol { margin: 1.2vh 0 0; padding: 0; list-style: none; counter-reset: n; }
-  .next li { counter-increment: n; display: flex; gap: 1vw; align-items: baseline; padding: 1vh 0; border-top: 1px solid #ffffff12; font-size: clamp(16px, 2vw, 32px); }
+  .live { align-self: stretch; display: flex; flex-direction: column; gap: calc(var(--u) * 2); min-width: 0; min-height: 0; }
+  .now { background: linear-gradient(135deg, #5a1650, #24185a); border-radius: calc(var(--u) * 2.4); padding: calc(var(--u) * 2.6) calc(var(--u) * 3); }
+  .label { text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-size: calc(var(--u) * 1.8); font-weight: 700; }
+  .now .who { font-size: calc(var(--u) * 6); font-weight: 800; margin-top: .2em; line-height: 1.1; overflow-wrap: anywhere; }
+  .now .what { font-size: calc(var(--u) * 3); color: var(--muted); }
+  /* Up next takes whatever room is left; singers that don't fit are left off rather than scrolled. */
+  .next { background: var(--panel); border: 1px solid var(--line); border-radius: calc(var(--u) * 2.4); padding: calc(var(--u) * 2.2) calc(var(--u) * 3);
+    flex: 1 1 0; min-height: calc(var(--u) * 12); overflow: hidden; }
+  .next.has3 { min-height: calc(var(--u) * 25); } /* keep room for at least three singers */
+  .next ol { margin: calc(var(--u) * 1.2) 0 0; padding: 0; list-style: none; counter-reset: n; }
+  .next li { counter-increment: n; display: flex; gap: calc(var(--u) * 1.4); align-items: baseline; padding: calc(var(--u) * 1) 0; border-top: 1px solid #ffffff12; font-size: calc(var(--u) * 2.8); }
   .next li::before { content: counter(n); color: var(--accent); font-weight: 800; width: 1.4em; flex: none; }
-  .next li b { white-space: nowrap; } .next li span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .footer { text-align: center; font-size: clamp(14px, 1.8vw, 28px); color: var(--muted); }
+  .next li b { white-space: nowrap; } .next li span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .next .empty { padding-top: calc(var(--u) * 1); color: var(--muted); font-size: calc(var(--u) * 2.6); }
+  .footer { text-align: center; font-size: calc(var(--u) * 2.2); color: var(--muted); }
   .footer b { color: var(--text); }
-  .msg { text-align: center; font-size: clamp(16px, 2vw, 30px); color: var(--accent2); }
+  .msg { text-align: center; font-size: calc(var(--u) * 2.8); color: var(--accent2); }
+  .msg:empty { display: none; }
   .tools { position: fixed; right: 14px; bottom: 14px; display: flex; gap: 8px; opacity: 0; transition: opacity .3s; }
   body:hover .tools { opacity: 1; }
   .tools button { background: #ffffff1a; border: 1px solid #ffffff33; color: #fff; border-radius: 10px; padding: 8px 12px; font: inherit; cursor: pointer; }
-  @media (max-aspect-ratio: 1/1) { .main { grid-template-columns: 1fr; } .card { width: min(80vw, 40vh); } }
+  /* Portrait screens: QR codes side by side on top, now singing and up next underneath. */
+  @media (orientation: portrait) {
+    .main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; align-items: stretch; }
+    .live { min-height: calc(var(--u) * 30); }
+  }
   @media print {
     @page { margin: 12mm; }
     :root { --bg: #fff; --panel: #fff; --line: #bbb; --text: #000; --muted: #333; }
+    :root { --u: 1.9mm; }
+    html { overflow: visible; }
     body { min-height: auto; padding: 0; gap: 8mm; }
     .live, .tools, .msg { display: none !important; }
     .main { grid-template-columns: 1fr; }
@@ -98,6 +113,39 @@ const printMode = params.has('print');
 if (params.has('embed')) document.head.insertAdjacentHTML('beforeend', '<style>.tools{display:none!important} html,body{cursor:none}</style>');
 let lastQr = {};
 
+// Fit to the screen: find the largest scale where nothing spills off the bottom or the side.
+const root = document.documentElement;
+const PANELS = 'header, .card, .now, .next, #msg, #footer';
+function overflows() {
+  if (document.body.offsetHeight > innerHeight + 1) return true;
+  for (const e of document.querySelectorAll(PANELS)) {
+    if (!e.offsetParent) continue; // hidden
+    const r = e.getBoundingClientRect();
+    if (r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1) return true;
+  }
+  return false;
+}
+function fit() {
+  if (printMode) return;
+  let lo = 0.3, hi = 3;
+  for (let i = 0; i < 12; i++) {
+    const k = (lo + hi) / 2;
+    root.style.setProperty('--k', k);
+    if (overflows()) hi = k; else lo = k;
+  }
+  root.style.setProperty('--k', Math.floor(lo * 1000) / 1000);
+  // Show as many "up next" singers as fit in their box; the rest are left off, never scrolled.
+  const box = $('.next'), items = [...box.querySelectorAll('li')];
+  items.forEach(li => li.hidden = false);
+  const bottom = box.getBoundingClientRect().bottom - parseFloat(getComputedStyle(box).paddingBottom);
+  items.forEach(li => { if (li.getBoundingClientRect().bottom > bottom + 1) li.hidden = true; });
+}
+let fitQueued = false;
+const refit = () => { if (fitQueued) return; fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fit(); }); };
+addEventListener('resize', refit);
+$('#logo').addEventListener('load', refit);
+document.fonts && document.fonts.ready.then(refit);
+
 // Wi-Fi QR format understood by iPhone and Android cameras.
 const wifiEsc = s => String(s).replace(/([\\;,:"])/g, '\\$1');
 const wifiString = w => `WIFI:T:${w.security === 'nopass' ? 'nopass' : w.security};S:${wifiEsc(w.ssid)};${w.security === 'nopass' ? '' : `P:${wifiEsc(w.password)};`}${w.hidden ? 'H:true;' : ''};`;
@@ -114,6 +162,7 @@ function applyBranding(info) {
   if (info.logo) { if (logo.getAttribute('src') !== info.logo) logo.src = info.logo; logo.hidden = false; } else logo.hidden = true;
   $('#title').innerHTML = info.venueName ? escapeHtml(info.venueName) : '🎤 Sing <span>Karaoke!</span>';
   document.title = (info.venueName || 'Karaoke') + ' — Join';
+  refit();
 }
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -147,8 +196,10 @@ function renderLive(s) {
   $('#nowWho').textContent = s.nowSinging ? s.nowSinging.name : 'Could be you!';
   $('#nowWhat').textContent = s.nowSinging ? `${s.nowSinging.title} — ${s.nowSinging.artist}` : 'Scan the code to get in the queue';
   $('#upNext').innerHTML = (s.upNext || []).map(r => `<li><b>${escapeHtml(r.name)}</b><span>${escapeHtml(r.title)}</span></li>`).join('') ||
-    '<div style="padding-top:1vh;color:var(--muted);font-size:clamp(16px,2vw,32px)">The queue is empty — be the first!</div>';
+    '<div class="empty">The queue is empty — be the first!</div>';
   $('#msg').textContent = s.message ? '📣 ' + s.message : '';
+  $('.next').classList.toggle('has3', (s.upNext || []).length > 0);
+  refit();
 }
 
 if (printMode) {

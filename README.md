@@ -26,8 +26,8 @@ There are three ways to run it. Pick one. Phones always connect over the same Wi
 
 | | Best for | Download (from [Releases](../../releases/latest)) |
 |---|---|---|
-| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.3.1-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.3.1-mac-x64.dmg` (older Intel Macs) |
-| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.3.1-win-x64.exe` |
+| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.3.2-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.3.2-mac-x64.dmg` (older Intel Macs) |
+| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.3.2-win-x64.exe` |
 | **Docker** | an always-on PC, server or NAS | `docker-compose.yml`, or `karaoke-queue-docker-amd64.tar` / `-arm64.tar` |
 
 ## Mac app
@@ -42,7 +42,7 @@ There are three ways to run it. Pick one. Phones always connect over the same Wi
 
 ## Windows app
 
-1. Run `Karaoke Queue-1.3.1-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
+1. Run `Karaoke Queue-1.3.2-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
 2. Choose where to install it. It adds Start-menu and desktop shortcuts.
 3. When Windows Firewall asks, allow **Private networks**. Without that, phones can't connect.
 
@@ -143,7 +143,7 @@ Other features:
 
 - **Song folders**: click **＋ Add drive / folder** to browse the Mac's drives (everything under `/Volumes`, plus your home folder) and pick any folder. Sub-folders are scanned too. You can list several folders, remove one with ✕, and press **↻ Rescan** after copying in new songs. The choice is saved in `data/config.json`, so it persists across restarts. When a folder is added or removed, the list is rebuilt straight away.
 - **Branding & Wi-Fi**: set a venue or show name and upload a PNG or JPG logo (up to 5 MB). Phones and the join screen update live. Enter the guest Wi-Fi name, password and security type to get a "join Wi-Fi" QR code that iPhone and Android cameras recognise. Because it is shown on a public screen, use a guest network.
-- **Join screen** (`/poster`) shows the Wi-Fi QR (step 1), the request-page QR (step 2), the singer now on stage and the next 6 singers, all updating live.
+- **Join screen** (`/poster`) shows the Wi-Fi QR (step 1), the request-page QR (step 2), the singer now on stage and up to 6 next singers, all updating live. It sizes itself to the screen it's on (720p, 1080p or 4K, landscape or portrait) so everything fits with no scrolling: on a portrait screen the QR codes sit side by side above the queue, and if space is tight it shows fewer upcoming singers rather than cutting anything off.
   - **🖥 Second screen** opens it on your second monitor or TV. Chrome and Edge ask once for permission to place windows on other screens. Other browsers open a window for you to drag across. Press **F** or double-click for full screen.
   - **Open display** opens it in a normal tab.
   - **🖨 Print** opens a print layout with just the logo, the two QR codes and the Wi-Fi details.
