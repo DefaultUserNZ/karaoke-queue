@@ -84,6 +84,14 @@
   .modal .foot { padding: 12px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
   .crumbs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
   body.docker [data-a="open"], body.docker [data-a="reveal"], body.docker .noDocker { display: none !important; }
+  .pstrip { margin-top: 14px; padding: 12px; background: #0006; border-radius: 12px; }
+  .pstrip .ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pstrip .bar { display: flex; gap: 10px; align-items: center; margin-top: 10px; font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
+  .pstrip input[type=range] { flex: 1; accent-color: var(--accent); }
+  .pstrip .vol { width: 90px; flex: none; }
+  .pstrip .st { font-size: 12px; color: var(--muted); margin-left: auto; }
+  .pstrip .err { color: var(--warn); font-size: 13px; margin-top: 8px; }
+  .badge.mcg { background: #ffb54733; color: var(--warn); } .badge.missing { background: #ff5c5c33; color: var(--bad); }
   .elapsed { font-variant-numeric: tabular-nums; color: var(--accent2); font-weight: 700; }
 </style>
 </head>
@@ -132,13 +140,39 @@
       <div class="panel">
         <h2>Settings</h2>
         <label class="line">Accept new requests <input type="checkbox" class="switch" id="open"></label>
-        <label class="line noDocker">Open file in karaoke player when I press Load <input type="checkbox" class="switch" id="autoOpen"></label>
         <label class="line">Sound on new request <input type="checkbox" class="switch" id="ding" checked></label>
         <label class="line">Minutes per singer <span style="display:flex;gap:6px;align-items:center"><input type="number" id="slot" min="1" max="15" step="0.5" style="width:80px"> <button class="btn sm" id="saveSlot">Set</button></span></label>
         <div class="stat" id="slotNote"></div>
         <label class="line" style="margin-top:14px">DJ PIN <span style="display:flex;gap:6px;align-items:center"><input type="text" id="newPin" inputmode="numeric" maxlength="8" placeholder="4–8 digits" style="width:110px"> <button class="btn sm" id="savePin">Change</button></span></label>
         <label style="display:block;margin-top:12px" class="stat">Message to singers</label>
         <div style="display:flex;gap:6px;margin-top:6px"><input type="text" id="message" maxlength="140" placeholder="e.g. Last songs at 11:30!"><button class="btn sm" id="saveMsg">Send</button></div>
+      </div>
+      <div class="panel">
+        <h2>Karaoke player</h2>
+        <label class="stat">When I press Load</label>
+        <select id="pOnLoad" class="sel" style="width:100%;margin:6px 0 10px">
+          <option value="builtin">Play in the built-in player (lyrics screens)</option>
+          <option value="external" class="noDocker">Open in an external app</option>
+          <option value="none">Do nothing — I'll load it myself</option>
+        </select>
+        <div class="noDocker">
+          <label class="stat">External app</label>
+          <select id="pApp" class="sel" style="width:100%;margin:6px 0 8px"></select>
+          <div id="pCustom" hidden>
+            <input type="text" id="pCustomPath" placeholder="Full path to the app (.app or .exe)" style="margin:0 0 6px">
+            <input type="text" id="pCustomArgs" placeholder="{file}" style="margin:0 0 4px">
+            <p class="stat" style="font-size:12px;margin:0 0 8px">Arguments: <code>{file}</code> <code>{lyrics}</code> <code>{audio}</code> <code>{video}</code> <code>{folder}</code></p>
+          </div>
+        </div>
+        <label class="line">Finish the singer when the song ends <input type="checkbox" class="switch" id="pAutoFinish"></label>
+        <label class="line">Start playing after an 8-second countdown <input type="checkbox" class="switch" id="pAutoPlay"></label>
+        <label class="line noDocker">External app full screen <input type="checkbox" class="switch" id="pFullscreen"></label>
+        <div class="stat" id="pScreens" style="margin:8px 0"></div>
+        <div class="acts" style="justify-content:flex-start">
+          <button class="btn go" id="pOpenMain" title="Plays the music and shows lyrics — put it on the stage screen">🎤 Open player</button>
+          <button class="btn" id="pOpenScreen" title="Extra lyrics-only screen, follows the player">＋ Lyrics screen</button>
+        </div>
+        <p class="stat" style="font-size:12px;margin:8px 0 0">The player window plays the sound. Open extra lyrics screens on other monitors, or on any device on the Wi-Fi: <span id="pScreenUrl" style="word-break:break-all"></span></p>
       </div>
       <div class="panel">
         <h2>Add a walk-up request</h2>
@@ -255,8 +289,7 @@ function start(urls) {
   $('#joinUrl').textContent = url.replace(/^https?:\/\//, '');
   try { new QRCode($('#qr'), { text: url, width: 360, height: 360, correctLevel: QRCode.CorrectLevel.M }); }
   catch { $('#qr').style.display = 'none'; }
-  $('#autoOpen').checked = ls.get('kq-autoopen') === '1';
-  loadConfig();
+    loadConfig();
   $('#ding').checked = ls.get('kq-ding') !== '0';
   connect();
 }
@@ -267,13 +300,13 @@ function connect() {
   es = new EventSource('/api/dj/events?pin=' + encodeURIComponent(pin));
   es.onopen = () => { $('#conn').textContent = ''; };
   es.onerror = () => { $('#conn').innerHTML = '<span style="color:var(--warn)">● reconnecting…</span>'; };
-  es.onmessage = e => { S = JSON.parse(e.data); render(); };
+  es.onmessage = e => { const d = JSON.parse(e.data); if (d.type === 'player') { if (S) { S.player = d.player; skew = d.now - Date.now(); renderPlayer(); } return; } S = d; skew = d.now - Date.now(); render(); };
 }
 
 const ago = ms => { const m = Math.floor(ms / 60000); return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : `${Math.floor(m / 60)}h ${m % 60}m ago`; };
 const mins = ms => `${Math.max(1, Math.round(ms / 60000))} min`;
 let revealLabel = /Win/.test(navigator.platform) ? 'Explorer' : 'Finder';
-const fileBtns = r => `<button class="btn sm" data-a="open" data-id="${r.id}" title="Open in karaoke player">▶ Open</button>
+const fileBtns = r => `<button class="btn sm" data-a="open" data-id="${r.id}" title="Open in the external app chosen under Karaoke player">↗ App</button>
   <button class="btn sm" data-a="reveal" data-id="${r.id}" title="Show the file">${revealLabel}</button>
   <button class="btn sm" data-a="copy" data-path="${esc(r.file)}" title="Copy file path">Copy path</button>`;
 
@@ -292,21 +325,22 @@ function render() {
   $('#now').innerHTML = c ? `
     <h2>Now singing · <span class="elapsed" data-since="${c.loadedAt}"></span></h2>
     <div class="who">${esc(c.name)}</div>
-    <div class="what">${esc(c.title)} <i>— ${esc(c.artist)}</i></div>
+    <div class="what">${esc(c.title)} <i>— ${esc(c.artist)}</i> ${kindBadge(c.id)}</div>
     <div class="path">${esc(c.file)}</div>
     <div class="acts" style="justify-content:flex-start;margin-top:12px">
       <button class="btn ok big" data-a="done" data-id="${c.id}">✓ Finished</button>
       ${s.queue[0] ? `<button class="btn go big" data-a="load" data-id="${s.queue[0].id}">⏭ Finish &amp; load next: ${esc(s.queue[0].name)}</button>` : ''}
       ${fileBtns(c)}
       <button class="btn sm" data-a="requeue" data-id="${c.id}">Back to queue</button>
-    </div>` : `<h2>Now singing</h2><div class="empty">Nobody on stage. Press <b>Load</b> on a request to call the singer up — their phone will buzz.</div>`;
+    </div>
+    <div class="pstrip" id="pstrip"></div>` : `<h2>Now singing</h2><div class="empty">Nobody on stage. Press <b>Load</b> on a request to call the singer up — their phone will buzz.</div>`;
 
   $('#qTitle').textContent = `Queue (${s.queue.length})`;
   $('#queue').innerHTML = s.queue.length ? s.queue.map((r, i) => `
     <div class="row ${r.status}">
       <div class="n">${i + 1}</div>
       <div>
-        <div><span class="who">${esc(r.name)}</span> <span class="badge ${r.status}">${r.status === 'pending' ? 'new' : 'accepted'}</span></div>
+        <div><span class="who">${esc(r.name)}</span> <span class="badge ${r.status}">${r.status === 'pending' ? 'new' : 'accepted'}</span>${kindBadge(r.id)}</div>
         <div class="song">${esc(r.title)} <i>— ${esc(r.artist)}</i></div>
         <div class="meta"><span><span class="dot ${r.online ? 'on' : ''}"></span>${r.online ? 'phone connected' : 'phone offline'}</span>
           <span>requested ${ago(s.now - r.createdAt)}</span><span>ETA ${mins(r.etaMs)}</span><span>${esc(r.format)}${r.disc ? ' · ' + esc(r.disc) : ''}</span></div>
@@ -335,6 +369,7 @@ function render() {
   if (document.activeElement !== $('#message')) $('#message').value = s.settings.message || '';
   $('#setup').hidden = s.index.count > 0;
   $('#lib').innerHTML = `<b>${s.index.count.toLocaleString()}</b> songs indexed · last scan ${s.index.scannedAt ? new Date(s.index.scannedAt).toLocaleString() : 'never'}`;
+  renderPlayer();
   tick();
 }
 function tick() {
@@ -349,12 +384,12 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a, id = b.dataset.id;
   if (a === 'copy') { copy(b.dataset.path); return; }
+  if (a === 'p') { const cmd = b.dataset.cmd; const r = await api('player', { cmd, id }); if (r.ok && cmd === 'external') toast('Opening in app…'); return; }
   if (a === 'open' || a === 'reveal') { const r = await api('file', { id, mode: a }); if (r.ok) toast(a === 'open' ? 'Opening…' : `Shown in ${revealLabel}`); return; }
   if (a === 'reject') { const note = prompt('Decline this request? Optional note to the singer:', ''); if (note === null) return; return api('action', { id, action: a, note }); }
   if (a === 'remove' && !confirm('Remove from history?')) return;
-  const extra = a === 'load' ? { open: $('#autoOpen').checked } : {};
   const item = S.queue.find(x => x.id === id);
-  const r = await api('action', { id, action: a, ...extra });
+  const r = await api('action', { id, action: a });
   if (a === 'load' && r.ok) {
     if (item) { copy(item.file, true); toast(`${item.name}'s phone is buzzing · path copied`); }
   }
@@ -366,12 +401,86 @@ async function copy(text, quiet) {
 }
 
 $('#open').onchange = e => api('settings', { open: e.target.checked });
-$('#autoOpen').onchange = e => ls.set('kq-autoopen', e.target.checked ? '1' : '0');
 $('#ding').onchange = e => ls.set('kq-ding', e.target.checked ? '1' : '0');
 $('#saveSlot').onclick = () => api('settings', { avgSlotMin: Number($('#slot').value) }).then(r => r.ok && toast('Saved'));
 $('#saveMsg').onclick = () => api('settings', { message: $('#message').value }).then(r => r.ok && toast('Message sent to all phones'));
 $('#clearHist').onclick = () => confirm('Clear history?') && api('clear');
 $('#rescan').onclick = async () => { $('#rescan').disabled = true; $('#rescan').textContent = 'Scanning…'; const r = await api('rescan'); $('#rescan').disabled = false; $('#rescan').textContent = '↻ Rescan'; if (r.ok) toast(`Indexed ${r.count} songs`); };
+
+// ---------- karaoke player ----------
+let skew = 0, seeking = false, settingsSeen = '';
+const kindBadge = id => { const k = S && S.mediaKinds && S.mediaKinds[id];
+  return k === 'mcg' ? ' <span class="badge mcg" title="Only a CAVS .mcg lyric file — the built-in player cannot show it. Use an external app.">MCG · app only</span>'
+    : k === 'missing' ? ' <span class="badge missing">file missing</span>' : k === 'video' ? ' <span class="badge">video</span>' : ''; };
+const fmt = t => { t = Math.max(0, Math.floor(t || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const pPos = P => P.status === 'playing' ? Math.min(P.duration || 1e9, P.position + (Date.now() + skew - P.at) / 1000) : P.position;
+function renderPlayer() {
+  const P = S && S.player; if (!P) return;
+  const sc = P.screens || { main: 0, screen: 0 };
+  $('#pScreens').innerHTML = `<span class="dot ${sc.main ? 'on' : ''}"></span>Player ${sc.main ? 'open' : 'not open'} · <b>${sc.screen}</b> lyrics screen${sc.screen === 1 ? '' : 's'}`;
+  // Refill the settings form when they change (e.g. from another DJ console), unless the DJ is typing in it.
+  const sj = JSON.stringify(P.settings);
+  if (sj !== settingsSeen && !$('#pCustom').contains(document.activeElement)) { settingsSeen = sj; fillPlayerSettings(P.settings); }
+  const el = $('#pstrip'); if (!el) return;
+  const c = S.current, here = c && P.requestId === c.id;
+  const ext = `<button class="btn sm noDocker" data-a="p" data-cmd="external" data-id="${c ? c.id : ''}">↗ Open in app</button>`;
+  if (!here) {
+    el.innerHTML = `<div class="ctl"><button class="btn ok" data-a="p" data-cmd="load" data-id="${c.id}">🎤 Load into player</button>${ext}
+      <span class="st">${sc.main ? '' : 'Player window not open'}</span></div>`;
+    return;
+  }
+  const playing = P.status === 'playing';
+  const label = { loaded: 'Ready', playing: 'Playing', paused: 'Paused', ended: 'Ended', error: 'Can’t play', idle: '' }[P.status] || P.status;
+  const head = `<div class="ctl">
+      ${P.status === 'error' ? '' : `<button class="btn ${playing ? '' : 'go'}" data-a="p" data-cmd="${playing ? 'pause' : 'play'}" style="min-width:92px">${playing ? '⏸ Pause' : '▶ Play'}</button>
+      <button class="btn sm" data-a="p" data-cmd="restart" title="Back to the start">⏮</button>`}
+      <button class="btn sm" data-a="p" data-cmd="stop" title="Stop and show the 'coming up' screen">■ Stop</button>
+      ${ext}
+      <span class="st">${esc(label)}${sc.main ? '' : ' · <span style="color:var(--warn)">player window not open</span>'}</span></div>`;
+  // Keep the sliders if they already exist so dragging isn't interrupted.
+  if (el.dataset.req !== P.requestId + ':' + P.status + ':' + sc.main) {
+    el.dataset.req = P.requestId + ':' + P.status + ':' + sc.main;
+    el.innerHTML = head + (P.status === 'error' ? `<div class="err">${esc(P.error)}</div>` : `
+      <div class="bar"><span id="pCur">0:00</span><input type="range" id="pSeek" min="0" max="1" step="0.1" value="0"><span id="pDur">0:00</span>
+      <span title="Volume">🔊</span><input type="range" class="vol" id="pVol" min="0" max="1" step="0.05"></div>`);
+    const seek = $('#pSeek'), vol = $('#pVol');
+    if (seek) {
+      seek.oninput = () => { seeking = true; $('#pCur').textContent = fmt(seek.value); };
+      seek.onchange = async () => { await api('player', { cmd: 'seek', value: Number(seek.value) }); seeking = false; };
+      vol.value = P.volume ?? 1;
+      vol.onchange = () => api('player', { cmd: 'volume', value: Number(vol.value) });
+    }
+  }
+  if ($('#pVol') && document.activeElement !== $('#pVol')) $('#pVol').value = P.volume ?? 1;
+  ptick();
+}
+function ptick() {
+  const P = S && S.player, seek = $('#pSeek'); if (!P || !seek || seeking) return;
+  seek.max = P.duration || 1; seek.value = pPos(P);
+  $('#pCur').textContent = fmt(pPos(P)); $('#pDur').textContent = fmt(P.duration);
+}
+setInterval(ptick, 500);
+function fillPlayerSettings(st) {
+  if (!st) return;
+  $('#pOnLoad').value = st.onLoad; $('#pAutoFinish').checked = st.autoFinish; $('#pAutoPlay').checked = st.autoPlay; $('#pFullscreen').checked = st.fullscreen;
+  $('#pCustomPath').value = st.customPath || ''; $('#pCustomArgs').value = st.customArgs || '{file}';
+  apiGet('apps').then(r => {
+    $('#pApp').innerHTML = r.apps.map(a => `<option value="${a.id}" ${a.found ? '' : 'disabled'}>${esc(a.name)}${a.found ? '' : ' (not installed)'}</option>`).join('');
+    $('#pApp').value = r.settings.app; $('#pCustom').hidden = r.settings.app !== 'custom';
+  });
+}
+const savePlayer = () => api('player-settings', {
+  onLoad: $('#pOnLoad').value, app: $('#pApp').value, customPath: $('#pCustomPath').value, customArgs: $('#pCustomArgs').value,
+  autoFinish: $('#pAutoFinish').checked, autoPlay: $('#pAutoPlay').checked, fullscreen: $('#pFullscreen').checked,
+}).then(r => r.ok && toast('Player settings saved'));
+for (const id of ['#pOnLoad', '#pApp', '#pAutoFinish', '#pAutoPlay', '#pFullscreen', '#pCustomPath', '#pCustomArgs'])
+  $(id).onchange = () => { $('#pCustom').hidden = $('#pApp').value !== 'custom'; savePlayer(); };
+function openPlayer(role) {
+  if (desktop && desktop.openPlayer) return desktop.openPlayer(role);
+  window.open(`/player?role=${role}#pin=${encodeURIComponent(pin)}`, role === 'main' ? 'kq-player' : '_blank', 'popup,width=1024,height=640');
+}
+$('#pOpenMain').onclick = () => openPlayer('main');
+$('#pOpenScreen').onclick = () => openPlayer('screen');
 
 // ---------- song folders ----------
 let roots = [];
@@ -386,6 +495,7 @@ async function loadConfig() {
   $('#wifiSsid').value = c.wifi?.ssid || ''; $('#wifiPass').value = c.wifi?.password || '';
   $('#wifiSec').value = c.wifi?.security || 'WPA'; $('#wifiHidden').checked = !!c.wifi?.hidden;
   displayDefaults = c.displayDefaults; fillDisplay(c.display);
+  $('#pScreenUrl').innerHTML = `<code>${esc(((c.autoUrls && c.autoUrls[0]) || location.origin) + '/player')}</code>`;
   $('#joinUrlIn').value = c.joinUrl || ''; $('#joinUrlIn').placeholder = (c.autoUrls && c.autoUrls[0]) || '';
 }
 function renderRoots() {

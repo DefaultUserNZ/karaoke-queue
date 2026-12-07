@@ -203,6 +203,7 @@ function singerPayload(device, etas) {
 }
 
 function djPayload(etas) {
+  const extra = typeof playerView === 'function' ? { player: playerView() } : {};
   const recent = state.requests.filter(r => !ACTIVE.has(r.status) && r.status !== 'up')
     .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 40);
   const full = r => ({ ...ticketView(r, etas), file: hostPath(r.file), audio: hostPath(r.audio), folder: hostPath(r.folder), format: r.format,
@@ -216,6 +217,8 @@ function djPayload(etas) {
     avgSlotMin: Math.round(etas.slot / 6000) / 10,
     learned: state.durations.length >= 3,
     index: { count: index.songs.length, scannedAt: index.scannedAt, roots: index.roots },
+    ...extra,
+    mediaKinds: Object.fromEntries([current(), ...active()].filter(Boolean).map(r => [r.id, mediaKindCached(r)])),
     singersOnline: new Set([...singerClients].map(c => c.device).filter(d => !d.startsWith('display-'))).size,
   };
 }
@@ -273,14 +276,17 @@ function djAction(id, action, extra = {}) {
       finishCurrent();
       touch(r, { status: 'up', loadedAt: Date.now(), acceptedAt: r.acceptedAt || Date.now() });
       events.push({ device: r.device, ticket: r.id, kind: 'up', text: `${r.title} is loaded — head to the stage!` });
-      if (extra.open) openFile(r, 'open');
+      if (saved.player.onLoad === 'builtin') loadIntoPlayer(r);
+      else if (saved.player.onLoad === 'external') launchExternal(r);
       break;
     }
     case 'done':
       if (r && r.status === 'up') finishCurrent();
+      if (r && player.requestId === r.id) stopPlayer();
       break;
     case 'requeue':
       if (!r || !['up', 'done', 'rejected'].includes(r.status)) break;
+      if (player.requestId === r.id) stopPlayer();
       touch(r, { status: 'queued', loadedAt: null });
       moveTo(r, list.indexOf(act[0] || r));
       break;
@@ -333,6 +339,208 @@ function openFile(r, mode) {
     execFile('xdg-open', [mode === 'reveal' ? path.dirname(file) : file], done);
   }
   return { ok: true };
+}
+
+
+// ---------- built-in karaoke player ----------
+// One "main" player window plays the audio; any number of "screen" windows show the lyrics in sync.
+// The main player reports its position; screens follow that clock.
+const PLAYER_DEFAULTS = { onLoad: 'builtin', app: 'default', customPath: '', customArgs: '{file}', autoFinish: true, fullscreen: true, autoPlay: false };
+saved.player = { ...PLAYER_DEFAULTS, ...(saved.player || {}) };
+
+const playerClients = new Set(); // { res, role, id }
+let player = { loadId: 0, requestId: null, kind: null, title: '', artist: '', singer: '', status: 'idle', position: 0, duration: 0, at: Date.now(), volume: 1, error: '' };
+
+const MEDIA_TYPES = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.mkv': 'video/x-matroska', '.webm': 'video/webm', '.mov': 'video/quicktime', '.cdg': 'application/octet-stream' };
+const VIDEO_EXT = /\.(mp4|mkv|webm|mov|avi|mpg|mpeg|wmv|vob)$/i;
+
+// Minimal ZIP reader (stored + deflate), for MP3+G .zip songs. Extracted once into data/cache.
+function extractZip(file) {
+  const dir = path.join(DATA, 'cache', crypto.createHash('sha1').update(file).digest('hex').slice(0, 16));
+  if (fs.existsSync(path.join(dir, '.done'))) return dir;
+  const b = fs.readFileSync(file);
+  let eocd = -1;
+  for (let i = b.length - 22; i >= Math.max(0, b.length - 70000); i--) if (b.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error('Not a zip file');
+  let p = b.readUInt32LE(eocd + 16);
+  const count = b.readUInt16LE(eocd + 10);
+  fs.mkdirSync(dir, { recursive: true });
+  for (let n = 0; n < count && b.readUInt32LE(p) === 0x02014b50; n++) {
+    const method = b.readUInt16LE(p + 10), csize = b.readUInt32LE(p + 20);
+    const nameLen = b.readUInt16LE(p + 28), extraLen = b.readUInt16LE(p + 30), commentLen = b.readUInt16LE(p + 32);
+    const local = b.readUInt32LE(p + 42);
+    const name = b.toString('latin1', p + 46, p + 46 + nameLen);
+    p += 46 + nameLen + extraLen + commentLen;
+    const ext = path.extname(name).toLowerCase();
+    if (!['.mp3', '.cdg', '.ogg', '.wav', '.m4a'].includes(ext) || name.includes('__MACOSX')) continue;
+    const start = local + 30 + b.readUInt16LE(local + 26) + b.readUInt16LE(local + 28);
+    const raw = b.subarray(start, start + csize);
+    const data = method === 0 ? raw : method === 8 ? zlib.inflateRawSync(raw) : null;
+    if (data) fs.writeFileSync(path.join(dir, 'song' + ext), data);
+  }
+  fs.writeFileSync(path.join(dir, '.done'), '');
+  return dir;
+}
+
+// What can be played for a request: { kind: 'cdg' | 'video' | 'mcg' | 'missing', audio, graphics, video }
+function resolveMedia(r) {
+  const f = r.file;
+  if (!f || !fs.existsSync(f)) return { kind: 'missing' };
+  if (/\.zip$/i.test(f)) {
+    try {
+      const dir = extractZip(f);
+      const pick = re => { const n = fs.readdirSync(dir).find(x => re.test(x)); return n ? path.join(dir, n) : null; };
+      const audio = pick(/\.(mp3|ogg|wav|m4a)$/i), graphics = pick(/\.cdg$/i);
+      return audio && graphics ? { kind: 'cdg', audio, graphics } : { kind: 'missing' };
+    } catch { return { kind: 'missing' }; }
+  }
+  if (VIDEO_EXT.test(f)) return { kind: 'video', video: f };
+  // Paired audio + graphics: prefer a standard .cdg next to it even if the index points at a .mcg
+  const base = f.replace(/\.[^.]+$/, '');
+  const dir = path.dirname(f), stem = path.basename(base).toLowerCase();
+  let names = [];
+  try { names = fs.readdirSync(dir).filter(n => n.replace(/\.[^.]+$/, '').replace(/\.(cdg|mcg)$/i, '').toLowerCase() === stem); } catch {}
+  const cdg = names.find(n => /\.cdg$/i.test(n));
+  const audioName = names.find(n => /\.(mp3|ogg|wav|m4a)$/i.test(n));
+  const audio = r.audio && fs.existsSync(r.audio) ? r.audio : audioName ? path.join(dir, audioName) : null;
+  if (cdg && audio) return { kind: 'cdg', audio, graphics: path.join(dir, cdg) };
+  if (names.some(n => /\.mcg$/i.test(n))) return { kind: 'mcg', audio };
+  return { kind: 'missing' };
+}
+
+function sendFileRanged(req, res, file) {
+  let stat;
+  try { stat = fs.statSync(file); } catch { res.writeHead(404); return res.end(); }
+  const type = MEDIA_TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
+  const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+  if (m) {
+    const start = m[1] ? Number(m[1]) : Math.max(0, stat.size - Number(m[2]));
+    const end = m[1] && m[2] ? Math.min(Number(m[2]), stat.size - 1) : stat.size - 1;
+    if (start >= stat.size || start > end) { res.writeHead(416, { 'Content-Range': `bytes */${stat.size}` }); return res.end(); }
+    res.writeHead(206, { 'Content-Type': type, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${stat.size}`, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' });
+    return fs.createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': stat.size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' });
+  fs.createReadStream(file).pipe(res);
+}
+
+const kindCache = new Map();
+function mediaKindCached(r) {
+  if (!kindCache.has(r.id)) { let k = 'missing'; try { k = resolveMedia(r).kind; } catch {} kindCache.set(r.id, k); }
+  return kindCache.get(r.id);
+}
+const playerCounts = () => {
+  const c = { main: 0, screen: 0 };
+  for (const x of playerClients) c[x.role === 'main' ? 'main' : 'screen']++;
+  return c;
+};
+function playerView() { return { ...player, screens: playerCounts(), settings: saved.player }; }
+function playerPayload() {
+  const etas = computeEtas();
+  return { type: 'state', now: Date.now(), player: playerView(), ...publicSummary(etas), joinUrl: lanUrls()[0] || '' };
+}
+function broadcastPlayer(extra) {
+  const msg = playerPayload();
+  for (const c of playerClients) send(c.res, msg);
+  if (extra) for (const c of playerClients) if (c.role === 'main') send(c.res, extra);
+  const d = { type: 'player', now: Date.now(), player: playerView() };
+  for (const res of djClients) send(res, d);
+}
+
+function loadIntoPlayer(r, { autoPlay = saved.player.autoPlay } = {}) {
+  const media = resolveMedia(r);
+  player = { ...player, loadId: player.loadId + 1, requestId: r.id, kind: media.kind, title: r.title, artist: r.artist, singer: r.name,
+    status: media.kind === 'cdg' || media.kind === 'video' ? 'loaded' : 'error', position: 0, duration: 0, at: Date.now(),
+    error: media.kind === 'mcg' ? 'This song only has a CAVS .mcg lyric file — play it in an external app.' : media.kind === 'missing' ? 'Song file not found — is the drive connected?' : '' };
+  broadcastPlayer(autoPlay && player.status === 'loaded' ? { type: 'cmd', cmd: 'play', delay: 8 } : null);
+}
+function stopPlayer() {
+  player = { ...player, requestId: null, kind: null, status: 'idle', position: 0, duration: 0, at: Date.now(), error: '', loadId: player.loadId + 1 };
+  broadcastPlayer({ type: 'cmd', cmd: 'stop' });
+}
+function playerCommand(cmd, value) {
+  if (!player.requestId && cmd !== 'volume') return { error: 'Nothing loaded — press Load on a request first' };
+  if (cmd === 'volume') player.volume = Math.min(1, Math.max(0, Number(value)));
+  if (!playerCounts().main && cmd !== 'volume') return { error: 'No player window is open — open the Player screen first' };
+  broadcastPlayer({ type: 'cmd', cmd, value });
+  return { ok: true };
+}
+function playerReport(b) {
+  if (b.loadId !== player.loadId) return; // report for an older song
+  const prev = player.status;
+  player.status = ['loaded', 'playing', 'paused', 'ended', 'error'].includes(b.status) ? b.status : player.status;
+  player.position = Number(b.position) || 0;
+  player.duration = Number(b.duration) || player.duration;
+  player.at = Date.now();
+  if (b.error) player.error = String(b.error).slice(0, 200);
+  // Only a song that actually played counts as finished (guards against a stray 'ended' right after loading).
+  if (player.status === 'ended' && prev !== 'ended' && saved.player.autoFinish && player.position > 5) {
+    const cur = current();
+    if (cur && cur.id === player.requestId) { finishCurrent(); broadcast([]); }
+    stopPlayer(); // back to the "coming up" screen
+    return;
+  }
+  broadcastPlayer();
+}
+
+// External karaoke apps
+function knownApps() {
+  const plat = process.platform, la = env.LOCALAPPDATA || '', pf = env.ProgramFiles || 'C:\\Program Files', pf86 = env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)';
+  const cands = plat === 'darwin' ? {
+    vlc: ['/Applications/VLC.app'], karafun: ['/Applications/KaraFun.app', '/Applications/KaraFun Player.app'],
+    openkj: ['/Applications/OpenKJ.app'],
+  } : plat === 'win32' ? {
+    vlc: [`${pf}\\VideoLAN\\VLC\\vlc.exe`, `${pf86}\\VideoLAN\\VLC\\vlc.exe`],
+    karafun: [`${la}\\Programs\\KaraFun\\KaraFun.exe`, `${pf86}\\KaraFun\\KaraFun.exe`, `${pf}\\KaraFun\\KaraFun.exe`],
+    openkj: [`${pf}\\OpenKJ\\OpenKJ.exe`, `${pf86}\\OpenKJ\\OpenKJ.exe`],
+  } : { vlc: ['/usr/bin/vlc', '/snap/bin/vlc'] };
+  const names = { vlc: 'VLC', karafun: 'KaraFun', openkj: 'OpenKJ' };
+  const out = [{ id: 'default', name: 'System default app', found: true }];
+  for (const [id, paths] of Object.entries(cands)) {
+    const p = paths.find(x => { try { return fs.existsSync(x); } catch { return false; } });
+    out.push({ id, name: names[id], found: !!p, path: p || '' });
+  }
+  out.push({ id: 'custom', name: 'Other app…', found: true });
+  return out;
+}
+
+function launchExternal(r) {
+  if (CONFIG.inDocker) return { error: 'External apps are not available in Docker — use the built-in player or Copy path' };
+  const media = resolveMedia(r);
+  const lyrics = media.graphics || r.file, audio = media.audio || r.audio || '', video = media.video || '';
+  const file = video || lyrics;
+  if (!file || !fs.existsSync(file)) return { error: 'File not found — is the drive connected?' };
+  const s = saved.player, done = err => err && console.warn('launch failed:', err.message);
+  const app = knownApps().find(a => a.id === s.app) || { id: 'default' };
+  const mac = process.platform === 'darwin';
+  if (app.id === 'vlc' && app.path) {
+    const bin = mac ? path.join(app.path, 'Contents/MacOS/VLC') : app.path;
+    // Windows/Linux VLC reuses its open window with --one-instance. macOS VLC has no such option,
+    // so there we close the VLC we opened for the previous song before starting the next one.
+    const args = [...(mac ? [] : ['--one-instance']), ...(s.fullscreen ? ['--fullscreen'] : []), '--no-video-title-show', '--play-and-exit', file];
+    if (!video && audio && /\.cdg$/i.test(lyrics)) args.push(`:input-slave=${audio}`);
+    if (mac && lastVlc && lastVlc.exitCode === null) { try { lastVlc.kill(); } catch {} }
+    const child = spawnDetached(bin, args);
+    if (mac) lastVlc = child;
+    return { ok: true };
+  }
+  if ((app.id === 'karafun' || app.id === 'openkj') && app.path) {
+    if (mac) execFile('open', ['-a', app.path, file], done); else spawnDetached(app.path, [file]);
+    return { ok: true };
+  }
+  if (app.id === 'custom' && s.customPath) {
+    if (mac && /\.app\/?$/i.test(s.customPath)) { execFile('open', ['-a', s.customPath, file], done); return { ok: true }; }
+    const vals = { file, lyrics, audio, video, folder: path.dirname(file) };
+    const args = (s.customArgs || '{file}').match(/"[^"]*"|\S+/g).map(a => a.replace(/^"|"$/g, '').replace(/\{(\w+)\}/g, (m, k) => vals[k] ?? m));
+    spawnDetached(s.customPath, args);
+    return { ok: true };
+  }
+  return openFile({ ...r, file }, 'open');
+}
+let lastVlc = null;
+function spawnDetached(bin, args) {
+  try { const c = require('child_process').spawn(bin, args, { detached: true, stdio: 'ignore' }); c.on('error', e => console.warn('launch failed:', e.message)); c.unref(); return c; }
+  catch (e) { console.warn('launch failed:', e.message); return null; }
 }
 
 // ---------- http ----------
@@ -404,9 +612,35 @@ async function handle(req, res) {
       return fs.createReadStream(f).pipe(res);
     }
 
+    // --- player media + events (need the DJ PIN; player windows carry it) ---
+    const mm = p.match(/^\/media\/(\w+)\/(audio|graphics|video)$/);
+    if (mm) {
+      if (!djAuthed(req, url)) { res.writeHead(401); return res.end(); }
+      const r = state.requests.find(x => x.id === mm[1]);
+      const media = r ? resolveMedia(r) : {};
+      const file = media[mm[2]];
+      if (!file) { res.writeHead(404); return res.end(); }
+      return sendFileRanged(req, res, file);
+    }
+    if (p === '/api/player/events') {
+      if (!djAuthed(req, url)) { res.writeHead(401); return res.end(); }
+      sse(res);
+      const c = { res, role: url.searchParams.get('role') === 'main' ? 'main' : 'screen' };
+      playerClients.add(c);
+      send(res, playerPayload());
+      req.on('close', () => { playerClients.delete(c); broadcastPlayer(); });
+      broadcastPlayer();
+      return;
+    }
+    if (p === '/api/player/report' && req.method === 'POST') {
+      if (!djAuthed(req, url)) return json(req, res, 401, { error: 'Wrong PIN' });
+      playerReport(await readBody(req));
+      return json(req, res, 200, { ok: true });
+    }
+
     // --- pages ---
     if (req.method === 'GET' && !p.startsWith('/api/')) {
-      const file = p === '/' ? 'index.html' : p === '/dj' ? 'dj.html' : p === '/poster' ? 'poster.html' : p.slice(1);
+      const file = p === '/' ? 'index.html' : p === '/dj' ? 'dj.html' : p === '/poster' ? 'poster.html' : p === '/player' ? 'player.html' : p.slice(1);
       const full = path.join(PUB, path.normalize(file));
       if (!full.startsWith(PUB) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) { res.writeHead(404); return res.end('Not found'); }
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(full)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
@@ -491,6 +725,7 @@ async function handle(req, res) {
         CONFIG.pin = saved.pin = String(b.pin); saveConfig();
         return json(req, res, 200, { ok: true });
       }
+      if (p === '/api/dj/apps') return json(req, res, 200, { apps: knownApps(), settings: saved.player });
       if (p === '/api/dj/config') return json(req, res, 200, { inDocker: CONFIG.inDocker, platform: process.platform, roots: CONFIG.roots, venueName: saved.venueName, wifi: saved.wifi, joinUrl: saved.joinUrl, display: saved.display, displayDefaults: DISPLAY_DEFAULTS, autoUrls: lanUrls(true), logo: saved.logo ? `/logo?v=${saved.logoVersion}` : null, urls: lanUrls() });
       if (req.method !== 'POST') return json(req, res, 405, { error: 'POST only' });
       if (p === '/api/dj/logo') {
@@ -549,9 +784,26 @@ async function handle(req, res) {
       }
       if (p === '/api/dj/login') return json(req, res, 200, { ok: true, urls: lanUrls() });
       if (p === '/api/dj/action') return json(req, res, 200, djAction(String(b.id || ''), String(b.action || ''), b));
+      if (p === '/api/dj/player') {
+        const r = b.id ? state.requests.find(x => x.id === b.id) : null;
+        if (b.cmd === 'load') return json(req, res, 200, r ? (loadIntoPlayer(r, { autoPlay: false }), { ok: true }) : { error: 'Not found' });
+        if (b.cmd === 'external') return json(req, res, 200, r ? launchExternal(r) : { error: 'Not found' });
+        if (b.cmd === 'stop') { stopPlayer(); return json(req, res, 200, { ok: true }); }
+        return json(req, res, 200, playerCommand(String(b.cmd || ''), b.value));
+      }
+      if (p === '/api/dj/player-settings') {
+        const s = saved.player;
+        if (['builtin', 'external', 'none'].includes(b.onLoad)) s.onLoad = b.onLoad;
+        if (typeof b.app === 'string') s.app = b.app.slice(0, 40);
+        if (typeof b.customPath === 'string') s.customPath = b.customPath.slice(0, 500);
+        if (typeof b.customArgs === 'string') s.customArgs = b.customArgs.slice(0, 300);
+        for (const k of ['autoFinish', 'fullscreen', 'autoPlay']) if (typeof b[k] === 'boolean') s[k] = b[k];
+        saveConfig(); broadcastPlayer();
+        return json(req, res, 200, { ok: true });
+      }
       if (p === '/api/dj/file') {
         const r = state.requests.find(x => x.id === b.id);
-        return json(req, res, 200, r ? openFile(r, b.mode === 'reveal' ? 'reveal' : 'open') : { error: 'Not found' });
+        return json(req, res, 200, r ? (b.mode === 'reveal' ? openFile({ ...r, file: resolveMedia(r).graphics || r.file }, 'reveal') : launchExternal(r)) : { error: 'Not found' });
       }
       if (p === '/api/dj/settings') {
         if (typeof b.open === 'boolean') state.settings.open = b.open;

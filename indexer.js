@@ -119,7 +119,7 @@ function scan(roots, log = () => {}) {
     let n = 0;
     for (const [key, g] of groups) {
       const audio = g.files.find(f => AUDIO.has(f.ext));
-      const gfx = g.files.find(f => GRAPHICS.has(f.ext));
+      const gfx = g.files.find(f => f.ext === '.cdg') || g.files.find(f => GRAPHICS.has(f.ext)); // prefer standard CDG over CAVS .mcg
       const other = g.files.find(f => STANDALONE.has(f.ext));
       if (!other && !(audio && gfx)) continue; // need a playable karaoke track
       if (other && !(audio && gfx) && other.ext === '.zip' && !catalog.has(key) && !/\s-\s/.test(other.name)) continue; // not a song zip

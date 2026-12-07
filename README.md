@@ -111,8 +111,8 @@ Both desktop builds run on this Mac; Windows doesn't need Wine. The Mac app is a
 | Search by title, artist or disc number. Typos are tolerated. Tap an artist name to see all of their songs | New requests glow and ding |
 | Tap a song, enter a name, then **Send request** | **Accept**: the phone buzzes briefly ("in the queue") |
 | Ticket shows *position in line*, *wait in minutes* and *approximate clock time* | Reorder with ⤒ ↑ ↓, or **Decline** with an optional note |
-| "You're next!" buzz when they are next in line | **🎤 Load**: marks the song on stage, copies its file path and buzzes the singer |
-| Full-screen flashing **You're up!** alert, vibration and chime, repeated until tapped | **▶ Open** opens the file in your karaoke player. **Finder** shows the file. **Copy path** copies it |
+| "You're next!" buzz when they are next in line | **🎤 Load**: marks the song on stage, buzzes the singer and loads it into the karaoke player (see below) |
+| Full-screen flashing **You're up!** alert, vibration and chime, repeated until tapped | **↗ App** opens the file in your chosen karaoke app. **Finder** shows the file. **Copy path** copies it |
 | Can cancel their own request | **✓ Finished** or **Finish & load next** |
 
 Other features:
@@ -132,6 +132,22 @@ Other features:
 - **Join screen text** (DJ console panel): edit the line under the title, each QR card's heading and the text under it, and an optional bottom line. You can use the fill-ins `{ssid}`, `{password}`, `{url}` and `{venue}`, which are shown in bold. A line whose fill-in is empty is hidden; for example, "Password {password}" disappears on an open network. You can also set your own **request page address** for the QR code, such as a friendlier name or an internet link. If you leave it blank, the Mac's Wi-Fi address is used.
 - **Why there are two QR codes:** a phone handles one action per QR code. A Wi-Fi code only joins the network and cannot also open a web page. To get a single scan, see "One-scan options" below.
 - The QR codes are drawn by a small library loaded from the internet (cdnjs), so the Mac needs internet the first time the page opens. Phones do not need internet.
+
+## Karaoke player
+
+The app now has its own player, modelled on how the free karaoke hosts (OpenKJ, KaraFun Player, VLC, PyKaraoke) work: one window plays the music and draws the CD+G lyrics, and any number of extra screens mirror the lyrics.
+
+- **🎤 Open player** (DJ console ▸ Karaoke player, or the desktop app's **Player** menu, ⌘4) opens the **main player**. It plays the MP3 and shows the lyrics. Put it on the stage TV.
+- **＋ Lyrics screen** (⌘5) adds a lyrics-only screen that follows the main player's clock. In the desktop app, **Player ▸ Add Lyrics Screen on** picks a display and opens full screen there. Any phone, tablet or smart-TV browser on the Wi-Fi can also open `http://<this computer>:8080/player` and enter the DJ PIN.
+- Press **F** or double-click a player window for full screen. Between songs the screens show the logo, venue name, "Coming up" list and the request address. When a song is loaded they show "Next up: singer — song".
+- **Now singing** gets transport controls: ▶ Play / ⏸ Pause, ⏮ restart, ■ Stop, a seek bar, and volume.
+- **When I press Load**: play in the built-in player, open in an external app, or do nothing.
+- **Finish the singer when the song ends** marks the singer done and returns the screens to "Coming up".
+- **Start playing after an 8-second countdown** gives the singer time to reach the mic.
+
+**Formats:** MP3+CDG, ZIP (MP3+CDG inside; unpacked to `data/cache` on first play) and MP4/video files play in the built-in player: 4,692 of the 4,836 songs on the Orico drive. **144 songs only have a CAVS `.mcg` lyric file**, a closed, compressed format that only CAVS software reads. These are marked **MCG · app only** in the queue. The player shows a message for them, so use an external app.
+
+**External apps:** pick VLC, KaraFun, OpenKJ, the system default, or **Other app…** with your own path and an argument template using `{file}`, `{lyrics}`, `{audio}`, `{video}` and `{folder}`. VLC is given the CDG with the MP3 as its sound track (`:input-slave=`), so lyrics and music play together. On Windows the same VLC window is reused. On Mac the previous VLC opened by the app is closed first. External apps aren't available in Docker; use the built-in player there.
 
 ## The song index
 
@@ -162,6 +178,7 @@ node indexer.js "/Volumes/Orico 256GB"
 - `public/index.html`: singer page
 - `public/dj.html`: DJ console
 - `public/poster.html`: QR poster
+- `public/player.html`, `public/cdg.js`: karaoke player and CD+G lyrics renderer
 - `data/`: index cache, saved queue, settings, logo and the optional certificate (when run from source)
 - `desktop/`: the Mac/Windows app wrapper (Electron)
 - `build/`: app icon and packaging helper

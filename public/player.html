@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Karaoke Player</title>
+<style>
+  :root { --accent: #ff3d8b; --accent2: #36e2c4; --muted: #c9bfe6; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden; cursor: none;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body.showCursor { cursor: default; }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; transition: background .3s; }
+  #cdg { width: min(100vw, calc(100vh * 300 / 216)); height: min(100vh, calc(100vw * 216 / 300)); image-rendering: auto; }
+  video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  .card { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    padding: 5vh 5vw; background: radial-gradient(ellipse at top, #3a1450, #120d1f 70%); gap: 2vh; }
+  .card.over { background: rgba(10, 6, 20, .86); }
+  .label { text-transform: uppercase; letter-spacing: .14em; color: var(--muted); font-weight: 700; font-size: clamp(14px, 2vw, 30px); }
+  .big { font-size: clamp(36px, 8vw, 140px); font-weight: 800; line-height: 1.05; }
+  .song { font-size: clamp(22px, 3.6vw, 60px); color: var(--muted); }
+  .song b { color: #fff; }
+  #logo { max-height: 18vh; max-width: 50vw; object-fit: contain; }
+  .next { margin-top: 2vh; font-size: clamp(16px, 2.2vw, 36px); color: var(--muted); }
+  .next ol { list-style: none; padding: 0; margin: 1vh 0 0; }
+  .next li { margin: .4em 0; } .next li b { color: #fff; }
+  .join { position: fixed; bottom: 3vh; left: 0; right: 0; text-align: center; font-size: clamp(14px, 1.8vw, 28px); color: var(--muted); }
+  .join b { color: var(--accent2); font-family: ui-monospace, Menlo, monospace; }
+  .count { font-size: clamp(60px, 14vw, 240px); font-weight: 800; color: var(--accent); }
+  #sound { position: fixed; inset: 0; background: #000c; display: grid; place-items: center; cursor: pointer; z-index: 5; }
+  #sound button { font: inherit; font-size: 26px; padding: 20px 40px; border-radius: 99px; border: 0; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
+  #badge { position: fixed; top: 10px; right: 12px; font-size: 12px; color: #fff8; background: #0006; padding: 4px 8px; border-radius: 6px; opacity: 0; transition: opacity .3s; z-index: 6; }
+  body.showCursor #badge { opacity: 1; }
+  .err { color: #ffb547; font-size: clamp(18px, 2.4vw, 36px); max-width: 70vw; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="cdg"></canvas></div>
+<video id="video" playsinline hidden></video>
+<audio id="audio" preload="auto"></audio>
+
+<!-- between songs -->
+<div class="card" id="idle">
+  <img id="logo" alt="" hidden>
+  <div class="big" id="venue">🎤 Karaoke</div>
+  <div class="next" id="nextList"></div>
+  <div class="join" id="join"></div>
+</div>
+
+<!-- song loaded, waiting for the DJ to press Play -->
+<div class="card over" id="title" hidden>
+  <div class="label">Next up</div>
+  <div class="big" id="tSinger"></div>
+  <div class="song" id="tSong"></div>
+  <div class="count" id="tCount" hidden></div>
+  <div class="err" id="tErr" hidden></div>
+</div>
+
+<div id="sound" hidden><button>🔊 Click to enable sound</button></div>
+<div id="badge"></div>
+
+<script src="/cdg.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const q = new URLSearchParams(location.search);
+const pin = q.get('pin') || (location.hash.match(/pin=(\d+)/) || [])[1] || sessionStorage.getItem('kq-pin') || '';
+const role = q.get('role') === 'main' ? 'main' : 'screen';
+const isMain = role === 'main';
+const audio = $('#audio'), video = $('#video');
+const cdg = new CDGPlayer($('#cdg'));
+let P = { status: 'idle', loadId: -1 }, loadedId = -1, skew = 0, countdown = null, gesture = false;
+$('#badge').textContent = isMain ? 'Main player (sound)' : 'Lyrics screen';
+if (!isMain) { audio.muted = true; video.muted = true; }
+
+// ---------- live link to the server ----------
+let es;
+function connect() {
+  es && es.close();
+  es = new EventSource(`/api/player/events?role=${role}&pin=${encodeURIComponent(pin)}`);
+  es.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.now) skew = m.now - Date.now();
+    if (m.type === 'state') onState(m);
+    else if (m.type === 'cmd' && isMain) onCmd(m);
+  };
+}
+const media = kind => `/media/${P.requestId}/${kind}?pin=${encodeURIComponent(pin)}`;
+
+async function onState(m) {
+  const prev = P; P = m.player;
+  renderIdle(m);
+  if (P.loadId !== loadedId) await loadSong();
+  if (isMain) { audio.volume = P.volume; video.volume = P.volume; }
+  showCards();
+  if (!isMain && P.kind === 'video') syncVideo();
+}
+
+async function loadSong() {
+  loadedId = P.loadId;
+  clearCountdown();
+  audio.pause(); video.pause(); video.hidden = true; $('#stage').hidden = false;
+  cdg.load(new ArrayBuffer(0));
+  if (!P.requestId || (P.kind !== 'cdg' && P.kind !== 'video')) { audio.removeAttribute('src'); return; }
+  if (P.kind === 'video') {
+    video.src = media('video'); video.hidden = false; $('#stage').hidden = true;
+    if (isMain) video.addEventListener('loadedmetadata', report, { once: true });
+    return;
+  }
+  try {
+    const buf = await fetch(media('graphics')).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+    if (loadedId !== P.loadId) return;
+    cdg.load(buf);
+  } catch { $('#tErr').textContent = 'Could not load the lyrics file'; }
+  if (isMain) { audio.src = media('audio'); audio.load(); audio.addEventListener('loadedmetadata', report, { once: true }); }
+}
+
+function showCards() {
+  const loaded = P.requestId && P.status !== 'idle';
+  $('#idle').hidden = !!loaded;
+  const waiting = loaded && (P.status === 'loaded' || P.status === 'error');
+  $('#title').hidden = !waiting;
+  if (waiting) {
+    $('#tSinger').textContent = P.singer;
+    $('#tSong').innerHTML = `<b>${esc(P.title)}</b> — ${esc(P.artist)}`;
+    $('#tErr').hidden = !P.error; $('#tErr').textContent = P.error;
+  }
+}
+
+function renderIdle(m) {
+  const logo = $('#logo');
+  if (m.logo) { if (logo.getAttribute('src') !== m.logo) logo.src = m.logo; logo.hidden = false; } else logo.hidden = true;
+  $('#venue').textContent = m.venueName || '🎤 Karaoke';
+  const list = m.upNext || [];
+  $('#nextList').innerHTML = list.length ? `<div class="label">Coming up</div><ol>${list.slice(0, 5).map(r => `<li><b>${esc(r.name)}</b> — ${esc(r.title)}</li>`).join('')}</ol>` : '';
+  $('#join').innerHTML = m.joinUrl ? `Request a song: <b>${esc(m.joinUrl.replace(/^https?:\/\//, ''))}</b>` : '';
+}
+
+// ---------- main player: obeys DJ commands and reports its position ----------
+const el = () => (P.kind === 'video' ? video : audio);
+async function play() {
+  try { await el().play(); $('#sound').hidden = true; }
+  catch (e) { if (e.name === 'NotAllowedError') $('#sound').hidden = false; }
+  report();
+}
+function onCmd(m) {
+  const e = el();
+  if (m.cmd === 'play') {
+    if (m.delay) startCountdown(m.delay); else { clearCountdown(); play(); }
+  } else if (m.cmd === 'pause') { clearCountdown(); e.pause(); report(); }
+  else if (m.cmd === 'restart') { e.currentTime = 0; play(); }
+  else if (m.cmd === 'seek') { e.currentTime = Math.max(0, Number(m.value) || 0); report(); }
+  else if (m.cmd === 'stop') { clearCountdown(); audio.pause(); video.pause(); }
+  else if (m.cmd === 'volume') { audio.volume = video.volume = Number(m.value); }
+}
+function startCountdown(n) {
+  clearCountdown();
+  $('#tCount').hidden = false; $('#tCount').textContent = n;
+  countdown = setInterval(() => { n--; $('#tCount').textContent = n; if (n <= 0) { clearCountdown(); play(); } }, 1000);
+}
+function clearCountdown() { clearInterval(countdown); countdown = null; $('#tCount').hidden = true; }
+
+let lastReport = 0;
+async function report(ended) { ended = ended === true;
+  if (!isMain || !P.requestId) return;
+  const e = el();
+  const status = ended ? 'ended' : !e.paused ? 'playing' : e.currentTime > 0.5 ? 'paused' : 'loaded';
+  lastReport = Date.now();
+  fetch(`/api/player/report?pin=${encodeURIComponent(pin)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ loadId: P.loadId, status, position: e.currentTime, duration: isFinite(e.duration) ? e.duration : 0 }) }).catch(() => {});
+}
+if (isMain) {
+  for (const e of [audio, video]) {
+    e.addEventListener('play', () => report());
+    e.addEventListener('pause', () => report());
+    e.addEventListener('seeked', () => report());
+    e.addEventListener('ended', () => report(true));
+    e.addEventListener('error', () => {
+      if (!P.requestId) return;
+      fetch(`/api/player/report?pin=${encodeURIComponent(pin)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ loadId: P.loadId, status: 'error', error: 'This audio/video file could not be played' }) });
+    });
+  }
+  setInterval(() => { if (Date.now() - lastReport > 1000 && !el().paused) report(); }, 500);
+  $('#sound').onclick = () => { $('#sound').hidden = true; play(); };
+}
+
+// ---------- lyrics screens follow the main player's clock ----------
+function estimatedTime() {
+  if (isMain) return P.kind === 'video' ? video.currentTime : audio.currentTime;
+  const t = P.position || 0;
+  return P.status === 'playing' ? t + (Date.now() + skew - P.at) / 1000 : t;
+}
+function syncVideo() {
+  const t = estimatedTime();
+  if (Math.abs(video.currentTime - t) > 0.4) video.currentTime = t;
+  if (P.status === 'playing' && video.paused) video.play().catch(() => {});
+  if (P.status !== 'playing' && !video.paused) video.pause();
+}
+setInterval(() => { if (!isMain && P.kind === 'video') syncVideo(); }, 1000);
+
+function frame() {
+  if (P.kind === 'cdg' && P.requestId) {
+    cdg.render(estimatedTime());
+    $('#stage').style.background = cdg.borderColor();
+  } else if ($('#stage').style.background) $('#stage').style.background = '';
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- full screen & cursor ----------
+let cursorTimer;
+document.addEventListener('mousemove', () => { document.body.classList.add('showCursor'); clearTimeout(cursorTimer); cursorTimer = setTimeout(() => document.body.classList.remove('showCursor'), 2500); });
+const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+document.addEventListener('dblclick', fullscreen);
+document.addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') fullscreen(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') connect(); });
+
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+async function pinOk(p) { try { const r = await fetch('/api/dj/login', { method: 'POST', headers: { 'X-DJ-Pin': p } }).then(r => r.json()); return !r.error; } catch { return false; } }
+(async () => {
+  if (pin && await pinOk(pin)) { sessionStorage.setItem('kq-pin', pin); connect(); return; }
+  document.body.innerHTML = `<form class="card" id="pinForm" style="display:block;cursor:auto"><h2 style="margin:0 0 10px">${isMain ? 'Karaoke player' : 'Lyrics screen'}</h2>
+    <p style="opacity:.7">Enter the DJ PIN to show lyrics on this screen.</p>
+    <input id="pinIn" type="password" inputmode="numeric" autofocus style="font-size:28px;text-align:center;letter-spacing:.3em;width:200px;padding:10px;border-radius:10px;border:0">
+    <p><button style="font-size:18px;padding:10px 24px;border-radius:10px;border:0;background:#ff3d8b;color:#fff">Start</button></p><p class="err" id="pinErr"></p></form>`;
+  document.body.style.cursor = 'auto';
+  document.getElementById('pinForm').onsubmit = async e => {
+    e.preventDefault(); const p = document.getElementById('pinIn').value.trim();
+    if (await pinOk(p)) { sessionStorage.setItem('kq-pin', p); location.reload(); } else document.getElementById('pinErr').textContent = 'Wrong PIN';
+  };
+})();
+</script>
+</body>
+</html>

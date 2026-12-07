@@ -5,4 +5,5 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('karaokeDesktop', {
   pickFolder: () => ipcRenderer.invoke('pick-folder'),
   openDisplay: second => ipcRenderer.invoke('open-display', !!second),
+  openPlayer: role => ipcRenderer.invoke('open-player', role === 'main' ? 'main' : 'screen'),
 });

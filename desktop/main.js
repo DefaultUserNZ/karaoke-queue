@@ -84,6 +84,52 @@ function openDisplay(second) {
   }
 }
 
+// Karaoke player: one main window (plays the sound) plus any number of lyrics screens, one per display.
+let mainPlayer = null;
+const screenPlayers = new Set();
+const displayName = (d, i) => `${d.label || `Display ${i + 1}`} (${d.size.width}×${d.size.height})${d.id === screen.getPrimaryDisplay().id ? ' — main screen' : ''}`;
+function usedDisplayIds() {
+  return new Set([mainPlayer, ...screenPlayers].filter(Boolean).map(w => screen.getDisplayMatching(w.getBounds()).id));
+}
+function openPlayer(role, displayId) {
+  role = role === 'main' ? 'main' : 'screen';
+  const displays = screen.getAllDisplays(), primary = screen.getPrimaryDisplay();
+  let target = displays.find(d => d.id === displayId);
+  if (!target && displayId === undefined) {
+    // Default: the first external display not already showing a player.
+    const used = usedDisplayIds();
+    target = displays.find(d => d.id !== primary.id && !used.has(d.id));
+  }
+  if (role === 'main' && mainPlayer) {
+    if (target) { mainPlayer.setFullScreen(false); mainPlayer.setBounds(target.bounds); mainPlayer.setFullScreen(true); }
+    mainPlayer.show(); mainPlayer.focus(); return;
+  }
+  const full = target && target.id !== primary.id;
+  const win = new BrowserWindow({
+    ...(target ? { x: target.bounds.x + 40, y: target.bounds.y + 40, width: Math.min(1280, target.bounds.width - 80), height: Math.min(760, target.bounds.height - 80) } : { width: 1280, height: 760 }),
+    title: role === 'main' ? 'Karaoke Player' : 'Karaoke Lyrics Screen', backgroundColor: '#000000', autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
+  });
+  if (full) { win.setBounds(target.bounds); win.setFullScreen(true); }
+  guardNavigation(win);
+  win.loadURL(`${base}/player?role=${role}#pin=${kq.CONFIG.pin}`);
+  if (role === 'main') { mainPlayer = win; win.on('closed', () => { mainPlayer = null; }); }
+  else { screenPlayers.add(win); win.on('closed', () => screenPlayers.delete(win)); }
+}
+function playerMenu() {
+  const ds = screen.getAllDisplays();
+  return [
+    { label: 'Open Player (plays sound)', accelerator: 'CmdOrCtrl+4', click: () => openPlayer('main') },
+    { label: 'Move Player to', submenu: ds.map((d, i) => ({ label: displayName(d, i), click: () => openPlayer('main', d.id) })) },
+    { type: 'separator' },
+    { label: 'Add Lyrics Screen', accelerator: 'CmdOrCtrl+5', click: () => openPlayer('screen') },
+    { label: 'Add Lyrics Screen on', submenu: ds.map((d, i) => ({ label: displayName(d, i), click: () => openPlayer('screen', d.id) })) },
+    { label: 'Close All Lyrics Screens', click: () => [...screenPlayers].forEach(w => w.close()) },
+    { type: 'separator' },
+    { label: 'Full Screen: press F in a player window', enabled: false },
+  ];
+}
+
 function printPoster() {
   const w = new BrowserWindow({ width: 900, height: 1100, autoHideMenuBar: true, title: 'Join poster' });
   guardNavigation(w);
@@ -118,6 +164,7 @@ function buildMenu() {
         ...(isMac ? [] : [{ type: 'separator' }, { role: 'quit' }]),
       ],
     },
+    { label: 'Player', submenu: playerMenu() },
     { role: 'editMenu' },
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { role: 'windowMenu' },
@@ -130,6 +177,7 @@ ipcMain.handle('pick-folder', async () => {
   return r.canceled ? null : r.filePaths[0];
 });
 ipcMain.handle('open-display', (_e, second) => openDisplay(second));
+ipcMain.handle('open-player', (_e, role) => { openPlayer(role); });
 
 app.on('second-instance', () => openDj());
 app.on('before-quit', () => { quitting = true; });
@@ -146,5 +194,6 @@ app.whenReady().then(async () => {
   base = `http://localhost:${kq.CONFIG.port}`;
   powerSaveBlocker.start('prevent-app-suspension'); // keep serving phones while the Mac/PC is idle
   buildMenu();
+  for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, buildMenu);
   openDj();
 });
