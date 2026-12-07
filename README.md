@@ -217,3 +217,7 @@ node indexer.js "/Volumes/Orico 256GB"
 
 1. **Captive portal**: if the venue router supports a splash or captive-portal page (UniFi, Omada, OpenWrt and most hospitality routers do), set its portal URL to the request page. Guests scan only the Wi-Fi QR, and the phone pops the song search open automatically. Note that the iPhone's pop-up portal browser is limited, so guests may need to tap "open in Safari" for the buzzer to keep working.
 2. **Make the request page reachable from the internet** (for example with a Cloudflare Tunnel), and put that address in "Request page address". One QR then works on mobile data, with no Wi-Fi needed. This needs a stronger DJ PIN, or DJ access limited to this Mac.
+
+## Licence
+
+[MIT](LICENSE). You're free to use, change and share it, including commercially, as long as the licence notice stays with the code. The bundled QR library (`public/vendor/qrcode-generator.js`) is also MIT, © Kazuhiko Arase.
