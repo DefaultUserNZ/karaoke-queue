@@ -20,7 +20,7 @@
   h1 { font-size: calc(var(--u) * 7); margin: 0; line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; }
   h1 span { color: var(--accent); }
   .tag { font-size: calc(var(--u) * 2.4); color: var(--muted); margin-top: .4em; }
-  .main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: auto minmax(calc(var(--u) * 34), 1fr); gap: calc(var(--u) * 3); align-items: center; }
+  .main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: auto minmax(calc(var(--u) * 48), 1fr); gap: calc(var(--u) * 3); align-items: center; }
   .main.noLive { grid-template-columns: 1fr; justify-items: center; }
   .cards { display: flex; gap: calc(var(--u) * 2.5); justify-content: center; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: calc(var(--u) * 2.4); padding: calc(var(--u) * 2); text-align: center; width: calc(var(--u) * 38); flex: none; }
@@ -118,10 +118,13 @@ const root = document.documentElement;
 const PANELS = 'header, .card, .now, .next, #msg, #footer';
 function overflows() {
   if (document.body.offsetHeight > innerHeight + 1) return true;
+  // Panels must stay inside the page margins, not just on screen.
+  const cs = getComputedStyle(document.body);
+  const left = parseFloat(cs.paddingLeft) - 1, right = innerWidth - parseFloat(cs.paddingRight) + 1;
   for (const e of document.querySelectorAll(PANELS)) {
     if (!e.offsetParent) continue; // hidden
     const r = e.getBoundingClientRect();
-    if (r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1) return true;
+    if (r.right > right || r.left < left || r.bottom > innerHeight + 1) return true;
   }
   return false;
 }

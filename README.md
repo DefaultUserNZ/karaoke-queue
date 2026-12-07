@@ -22,12 +22,19 @@ A built-in karaoke player plays the music and shows the lyrics on as many screen
 </p>
 <p align="center"><sub>Player screens: lyrics · singer's name and countdown when a song is loaded · QR join screen between songs</sub></p>
 
+<p align="center">
+  <img src="docs/images/join-screen-portrait.png" width="24%" alt="Join screen on a portrait screen: both QR codes side by side above now singing and up next">
+  <img src="docs/images/player-next-up-portrait.png" width="24%" alt="Portrait player screen: Get ready, singer's name, song and countdown">
+  <img src="docs/images/player-lyrics-portrait.png" width="24%" alt="Portrait player screen showing CD+G lyrics">
+</p>
+<p align="center"><sub>On a portrait (rotated) screen: QR join screen · countdown · lyrics. Every screen resizes to fit, from 720p to 4K, with no scrolling.</sub></p>
+
 There are three ways to run it. Pick one. Phones always connect over the same Wi-Fi as the computer running it.
 
 | | Best for | Download (from [Releases](../../releases/latest)) |
 |---|---|---|
-| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.3.2-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.3.2-mac-x64.dmg` (older Intel Macs) |
-| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.3.2-win-x64.exe` |
+| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.3.3-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.3.3-mac-x64.dmg` (older Intel Macs) |
+| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.3.3-win-x64.exe` |
 | **Docker** | an always-on PC, server or NAS | `docker-compose.yml`, or `karaoke-queue-docker-amd64.tar` / `-arm64.tar` |
 
 ## Mac app
@@ -42,7 +49,7 @@ There are three ways to run it. Pick one. Phones always connect over the same Wi
 
 ## Windows app
 
-1. Run `Karaoke Queue-1.3.2-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
+1. Run `Karaoke Queue-1.3.3-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
 2. Choose where to install it. It adds Start-menu and desktop shortcuts.
 3. When Windows Firewall asks, allow **Private networks**. Without that, phones can't connect.
 
