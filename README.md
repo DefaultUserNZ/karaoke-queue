@@ -3,13 +3,31 @@
 A "restaurant buzzer" for karaoke night. Singers scan a QR code, search the songbook on their phone,
 enter their name and join the queue. The DJ accepts and loads requests from a console. The singer's
 phone shows their place in line and an estimated wait, and buzzes when they're up.
+A built-in karaoke player plays the music and shows the lyrics on as many screens as you like.
+
+<p align="center">
+  <img src="docs/images/singer-search.png" width="250" alt="Singer's phone: searching the songbook">
+  &nbsp;
+  <img src="docs/images/singer-ticket.png" width="250" alt="Singer's phone: ticket with place in line and wait time">
+</p>
+
+![DJ console with the now-singing card, player controls and the request queue](docs/images/dj-console.png)
+
+![Join screen for a TV: Wi-Fi QR code, request QR code, now singing and up next](docs/images/join-screen.png)
+
+<p align="center">
+  <img src="docs/images/player-lyrics.png" width="32%" alt="Lyrics screen showing CD+G lyrics with the colour wipe">
+  <img src="docs/images/player-next-up.png" width="32%" alt="Player screen: Next up, singer and song">
+  <img src="docs/images/player-coming-up.png" width="32%" alt="Player screen between songs: Coming up list">
+</p>
+<p align="center"><sub>Player screens: lyrics · "Next up" when a song is loaded · "Coming up" between songs</sub></p>
 
 There are three ways to run it. Pick one. Phones always connect over the same Wi-Fi as the computer running it.
 
-| | Best for | File (in `dist/`) |
+| | Best for | Download (from [Releases](../../releases/latest)) |
 |---|---|---|
-| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.0.0-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.0.0-mac-x64.dmg` (older Intel Macs) |
-| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.0.0-win-x64.exe` |
+| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.1.0-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.1.0-mac-x64.dmg` (older Intel Macs) |
+| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.1.0-win-x64.exe` |
 | **Docker** | an always-on PC, server or NAS | `docker-compose.yml`, or `karaoke-queue-docker-amd64.tar` / `-arm64.tar` |
 
 ## Mac app
@@ -24,7 +42,7 @@ There are three ways to run it. Pick one. Phones always connect over the same Wi
 
 ## Windows app
 
-1. Run `Karaoke Queue-1.0.0-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
+1. Run `Karaoke Queue-1.1.0-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
 2. Choose where to install it. It adds Start-menu and desktop shortcuts.
 3. When Windows Firewall asks, allow **Private networks**. Without that, phones can't connect.
 
@@ -135,7 +153,7 @@ Other features:
 
 ## Karaoke player
 
-The app now has its own player, modelled on how the free karaoke hosts (OpenKJ, KaraFun Player, VLC, PyKaraoke) work: one window plays the music and draws the CD+G lyrics, and any number of extra screens mirror the lyrics.
+The app has its own player, modelled on how the free karaoke hosts (OpenKJ, KaraFun Player, VLC, PyKaraoke) work: one window plays the music and draws the CD+G lyrics, and any number of extra screens mirror the lyrics.
 
 - **🎤 Open player** (DJ console ▸ Karaoke player, or the desktop app's **Player** menu, ⌘4) opens the **main player**. It plays the MP3 and shows the lyrics. Put it on the stage TV.
 - **＋ Lyrics screen** (⌘5) adds a lyrics-only screen that follows the main player's clock. In the desktop app, **Player ▸ Add Lyrics Screen on** picks a display and opens full screen there. Any phone, tablet or smart-TV browser on the Wi-Fi can also open `http://<this computer>:8080/player` and enter the DJ PIN.
