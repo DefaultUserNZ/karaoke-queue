@@ -31,13 +31,13 @@ A built-in karaoke player plays the music and shows the lyrics on as many screen
 
 There are three ways to run it. Pick one. Phones always connect over the same Wi-Fi as the computer running it.
 
-**Latest version: [1.3.3](../../releases/tag/v1.3.3)** · [all releases](../../releases)
+These links always download the [latest release](../../releases/latest) · [release notes and older versions](../../releases)
 
 | | Best for | Download |
 |---|---|---|
-| **Mac app** | the DJ's Mac laptop | [`Karaoke.Queue-1.3.3-mac-arm64.dmg`](https://github.com/DefaultUserNZ/karaoke-queue/releases/download/v1.3.3/Karaoke.Queue-1.3.3-mac-arm64.dmg) (92 MB) — Apple Silicon, M1–M4<br>[`Karaoke.Queue-1.3.3-mac-x64.dmg`](https://github.com/DefaultUserNZ/karaoke-queue/releases/download/v1.3.3/Karaoke.Queue-1.3.3-mac-x64.dmg) (99 MB) — older Intel Macs |
-| **Windows app** | a Windows PC or laptop | [`Karaoke.Queue-1.3.3-win-x64.exe`](https://github.com/DefaultUserNZ/karaoke-queue/releases/download/v1.3.3/Karaoke.Queue-1.3.3-win-x64.exe) (78 MB) |
-| **Docker** | an always-on PC, server or NAS | [`karaoke-queue-docker-amd64.tar`](https://github.com/DefaultUserNZ/karaoke-queue/releases/download/v1.3.3/karaoke-queue-docker-amd64.tar) (58 MB) — most PCs and NAS boxes<br>[`karaoke-queue-docker-arm64.tar`](https://github.com/DefaultUserNZ/karaoke-queue/releases/download/v1.3.3/karaoke-queue-docker-arm64.tar) (58 MB) — Raspberry Pi, Apple Silicon<br>or build it yourself with `docker-compose.yml` |
+| **Mac app** | the DJ's Mac laptop | [`Karaoke-Queue-mac-arm64.dmg`](https://github.com/DefaultUserNZ/karaoke-queue/releases/latest/download/Karaoke-Queue-mac-arm64.dmg) — Apple Silicon, M1–M4<br>[`Karaoke-Queue-mac-x64.dmg`](https://github.com/DefaultUserNZ/karaoke-queue/releases/latest/download/Karaoke-Queue-mac-x64.dmg) — older Intel Macs |
+| **Windows app** | a Windows PC or laptop | [`Karaoke-Queue-win-x64.exe`](https://github.com/DefaultUserNZ/karaoke-queue/releases/latest/download/Karaoke-Queue-win-x64.exe) |
+| **Docker** | an always-on PC, server or NAS | [`karaoke-queue-docker-amd64.tar`](https://github.com/DefaultUserNZ/karaoke-queue/releases/latest/download/karaoke-queue-docker-amd64.tar) — most PCs and NAS boxes<br>[`karaoke-queue-docker-arm64.tar`](https://github.com/DefaultUserNZ/karaoke-queue/releases/latest/download/karaoke-queue-docker-arm64.tar) — Raspberry Pi, Apple Silicon<br>or build it yourself with `docker-compose.yml` |
 
 ## Mac app
 
@@ -51,7 +51,7 @@ There are three ways to run it. Pick one. Phones always connect over the same Wi
 
 ## Windows app
 
-1. Run `Karaoke.Queue-1.3.3-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
+1. Run `Karaoke-Queue-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
 2. Choose where to install it. It adds Start-menu and desktop shortcuts.
 3. When Windows Firewall asks, allow **Private networks**. Without that, phones can't connect.
 
