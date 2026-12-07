@@ -25,9 +25,8 @@ A built-in karaoke player plays the music and shows the lyrics on as many screen
 <p align="center">
   <img src="docs/images/join-screen-portrait.png" width="24%" alt="Join screen on a portrait screen: both QR codes side by side above now singing and up next">
   <img src="docs/images/player-next-up-portrait.png" width="24%" alt="Portrait player screen: Get ready, singer's name, song and countdown">
-  <img src="docs/images/player-lyrics-portrait.png" width="24%" alt="Portrait player screen showing CD+G lyrics">
 </p>
-<p align="center"><sub>On a portrait (rotated) screen: QR join screen · countdown · lyrics. Every screen resizes to fit, from 720p to 4K, with no scrolling.</sub></p>
+<p align="center"><sub>On a portrait (rotated) screen: QR join screen · countdown. Every screen resizes to fit, from 720p to 4K, with no scrolling.</sub></p>
 
 There are three ways to run it. Pick one. Phones always connect over the same Wi-Fi as the computer running it.
 
