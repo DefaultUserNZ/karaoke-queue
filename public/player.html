@@ -102,12 +102,13 @@ const media = kind => `/media/${P.requestId}/${kind}?pin=${encodeURIComponent(pi
 async function onState(m) {
   const prev = P; P = m.player;
   renderIdle(m);
-  if (P.loadId !== loadedId) await loadSong();
+  if (P.loadId !== loadedId) { songReady = loadSong(); await songReady; }
   if (isMain) { audio.volume = P.volume; video.volume = P.volume; applySink(); }
   showCards();
   if (!isMain && P.kind === 'video') syncVideo();
 }
 
+let songReady = Promise.resolve(); // DJ commands wait for this, so Play pressed straight after Load isn't lost
 async function loadSong() {
   loadedId = P.loadId;
   clearCountdown();
@@ -162,7 +163,8 @@ async function play() {
   catch (e) { if (e.name === 'NotAllowedError') $('#sound').hidden = false; }
   report();
 }
-function onCmd(m) {
+async function onCmd(m) {
+  await songReady.catch(() => {});
   const e = el();
   if (m.cmd === 'play') {
     if (m.delay) startCountdown(m.delay); else { clearCountdown(); play(); }

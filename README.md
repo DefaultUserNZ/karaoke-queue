@@ -11,7 +11,7 @@ A built-in karaoke player plays the music and shows the lyrics on as many screen
   <img src="docs/images/singer-ticket.png" width="250" alt="Singer's phone: ticket with place in line and wait time">
 </p>
 
-![DJ console with the now-singing card, player controls and the request queue](docs/images/dj-console.png)
+![DJ console with the now-singing card, player controls, live lyrics preview and the request queue](docs/images/dj-console.png)
 
 ![Join screen for a TV: Wi-Fi QR code, request QR code, now singing and up next](docs/images/join-screen.png)
 
@@ -26,8 +26,8 @@ There are three ways to run it. Pick one. Phones always connect over the same Wi
 
 | | Best for | Download (from [Releases](../../releases/latest)) |
 |---|---|---|
-| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.2.0-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.2.0-mac-x64.dmg` (older Intel Macs) |
-| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.2.0-win-x64.exe` |
+| **Mac app** | the DJ's Mac laptop | `Karaoke Queue-1.2.1-mac-arm64.dmg` (Apple Silicon, M1–M4)<br>`Karaoke Queue-1.2.1-mac-x64.dmg` (older Intel Macs) |
+| **Windows app** | a Windows PC or laptop | `Karaoke Queue-1.2.1-win-x64.exe` |
 | **Docker** | an always-on PC, server or NAS | `docker-compose.yml`, or `karaoke-queue-docker-amd64.tar` / `-arm64.tar` |
 
 ## Mac app
@@ -42,7 +42,7 @@ There are three ways to run it. Pick one. Phones always connect over the same Wi
 
 ## Windows app
 
-1. Run `Karaoke Queue-1.2.0-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
+1. Run `Karaoke Queue-1.2.1-win-x64.exe`. If SmartScreen warns about an unknown publisher, click **More info → Run anyway** (the installer isn't code-signed).
 2. Choose where to install it. It adds Start-menu and desktop shortcuts.
 3. When Windows Firewall asks, allow **Private networks**. Without that, phones can't connect.
 
