@@ -108,7 +108,7 @@ Double-click `start.command` on a Mac, or run:
 node server.js
 ```
 
-Song folders, port and PIN can be set at the top of `start.command` or as environment variables (`KARAOKE_ROOTS`, `PORT`, `DJ_PIN`, `DATA_DIR`).
+Song folders, port and PIN can be set at the top of `start.command` or as environment variables (`KARAOKE_ROOTS`, `PORT`, `DJ_PIN`, `DATA_DIR`, `PHONE_TIMEOUT_MIN`).
 
 ## Rebuilding the installers
 
@@ -198,6 +198,16 @@ node indexer.js "/Volumes/Orico 256GB"
 - **Vibration** works on Android (Chrome or Firefox). iPhones do not allow websites to vibrate, so iPhones get the full-screen flashing alert and a chime instead.
 - **Screen stay-awake** (Wake Lock) needs a secure page. Over plain `http://` on the Wi-Fi, the page works around this by playing a silent audio loop after the singer taps Send, and it reconnects instantly when the phone is unlocked. It shows the right status as soon as the screen comes back on. Singers should keep the page open.
 - For a true stay-awake, set `HTTPS_PORT=8443` in `start.command`. A self-signed certificate is created in `data/`. Phones show a one-time "not private" warning that the singer must accept. After that the screen stays on while they have a song queued, and Android can also show a notification.
+
+## Saving phone batteries
+
+Phones only stay connected, keep the screen on and play the silent loop while they need to.
+
+- **Timeout:** a phone with nothing in the queue disconnects after 30 minutes. Change it under **Settings → Phone timeout** in the DJ console (0 = never), or with `PHONE_TIMEOUT_MIN`. A phone with a song waiting is never timed out, so it can still be buzzed.
+- **Silent loop:** stops as soon as the singer has nothing left in the queue.
+- **Wi-Fi lost:** the page retries more and more slowly (up to once a minute), stops the silent loop after 2 minutes and gives up after the timeout.
+- **Drop:** the **Phones** panel in the DJ console lists connected phones. **Drop** disconnects one; **Drop idle** disconnects every phone with nothing in the queue.
+- A disconnected page shows a "paused" screen and uses no network or audio. The singer taps **Reconnect** or sends a request to carry on.
 
 ## Files
 

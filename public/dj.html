@@ -46,6 +46,10 @@
   .btn.sm { padding: 5px 8px; }
   .btn.big { padding: 11px 18px; font-size: 15px; }
   .empty { color: var(--muted); text-align: center; padding: 26px; }
+  .phone { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .phone:first-child { border-top: 0; }
+  .phone .who { flex: 1; min-width: 0; }
+  .phone .who > b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   label.line { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; }
   input[type=text], input[type=number], input[type=password], input[type=search] { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; outline: none; width: 100%; }
   input:focus { border-color: var(--accent); }
@@ -143,11 +147,17 @@
         </div>
       </div>
       <div class="panel">
+        <h2 style="display:flex;justify-content:space-between;align-items:center">Phones <button class="btn sm" id="dropIdle" title="Disconnect every phone with nothing in the queue">Drop idle</button></h2>
+        <div id="phones"></div>
+      </div>
+      <div class="panel">
         <h2>Settings</h2>
         <label class="line">Accept new requests <input type="checkbox" class="switch" id="open"></label>
         <label class="line">Sound on new request <input type="checkbox" class="switch" id="ding" checked></label>
         <label class="line">Minutes per singer <span style="display:flex;gap:6px;align-items:center"><input type="number" id="slot" min="1" max="15" step="0.5" style="width:80px"> <button class="btn sm" id="saveSlot">Set</button></span></label>
         <div class="stat" id="slotNote"></div>
+        <label class="line" style="margin-top:14px">Phone timeout (minutes) <span style="display:flex;gap:6px;align-items:center"><input type="number" id="phoneTo" min="0" max="240" step="5" style="width:80px"> <button class="btn sm" id="savePhoneTo">Set</button></span></label>
+        <div class="stat">Phones with nothing in the queue disconnect after this long to save their battery. 0 = never.</div>
         <label class="line" style="margin-top:14px">DJ PIN <span style="display:flex;gap:6px;align-items:center"><input type="text" id="newPin" inputmode="numeric" maxlength="8" placeholder="4–8 digits" style="width:110px"> <button class="btn sm" id="savePin">Change</button></span></label>
         <label style="display:block;margin-top:12px" class="stat">Message to singers</label>
         <div style="display:flex;gap:6px;margin-top:6px"><input type="text" id="message" maxlength="140" placeholder="e.g. Last songs at 11:30!"><button class="btn sm" id="saveMsg">Send</button></div>
@@ -379,6 +389,13 @@ function render() {
   $('#slotNote').textContent = s.learned ? `Wait times use the real average of recent songs (${s.avgSlotMin} min). Setting a value resets it.` : 'Used for wait estimates until a few songs have been sung.';
   $('#open').checked = s.settings.open;
   if (document.activeElement !== $('#message')) $('#message').value = s.settings.message || '';
+  if (document.activeElement !== $('#phoneTo')) $('#phoneTo').value = s.settings.phoneTimeoutMin ?? 30;
+  const phones = s.phones || [];
+  $('#phones').innerHTML = phones.length ? phones.map(ph => `<div class="phone">
+      <div class="who"><b>${ph.name ? esc(ph.name) : 'No request yet'}</b>
+        <span class="stat">${ph.live ? `<b>${ph.live}</b> in the queue` : `idle ${ph.idleMin} min`} · connected ${ph.connectedMin} min</span></div>
+      <button class="btn sm bad" data-drop="${esc(ph.device)}" data-live="${ph.live}" title="Disconnect this phone">Drop</button>
+    </div>`).join('') : `<div class="empty">No phones connected.</div>`;
   $('#setup').hidden = s.index.count > 0;
   $('#lib').innerHTML = `<b>${s.index.count.toLocaleString()}</b> songs indexed · last scan ${s.index.scannedAt ? new Date(s.index.scannedAt).toLocaleString() : 'never'}`;
   renderPlayer();
@@ -415,6 +432,13 @@ async function copy(text, quiet) {
 $('#open').onchange = e => api('settings', { open: e.target.checked });
 $('#ding').onchange = e => ls.set('kq-ding', e.target.checked ? '1' : '0');
 $('#saveSlot').onclick = () => api('settings', { avgSlotMin: Number($('#slot').value) }).then(r => r.ok && toast('Saved'));
+$('#savePhoneTo').onclick = () => api('settings', { phoneTimeoutMin: Number($('#phoneTo').value) }).then(r => r.ok && toast('Saved'));
+$('#dropIdle').onclick = () => api('drop', { idle: true }).then(r => r.ok && toast(r.dropped ? `Disconnected ${r.dropped} idle phone${r.dropped > 1 ? 's' : ''}` : 'No idle phones'));
+$('#phones').addEventListener('click', e => {
+  const b = e.target.closest('[data-drop]'); if (!b) return;
+  if (Number(b.dataset.live) && !confirm('This phone has songs in the queue. Once disconnected it won’t buzz when the singer is up. Disconnect anyway?')) return;
+  api('drop', { device: b.dataset.drop }).then(r => r.ok && toast('Phone disconnected'));
+});
 $('#saveMsg').onclick = () => api('settings', { message: $('#message').value }).then(r => r.ok && toast('Message sent to all phones'));
 $('#clearHist').onclick = () => confirm('Clear history?') && api('clear');
 $('#rescan').onclick = async () => { $('#rescan').disabled = true; $('#rescan').textContent = 'Scanning…'; const r = await api('rescan'); $('#rescan').disabled = false; $('#rescan').textContent = '↻ Rescan'; if (r.ok) toast(`Indexed ${r.count} songs`); };

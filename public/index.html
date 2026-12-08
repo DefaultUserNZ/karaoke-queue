@@ -97,6 +97,13 @@
   #alert p { font-size: 20px; margin: 0 0 30px; }
   #alert button { padding: 16px 40px; border-radius: 99px; border: 0; background: #fff; color: #000; font-weight: 700; font-size: 18px; }
   .notice { background: var(--panel2); border-left: 3px solid var(--warn); padding: 10px 12px; border-radius: 8px; margin: 10px 0; font-size: 14px; }
+  #sleep { position: fixed; inset: 0; z-index: 22; display: none; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 30px; background: var(--bg, #0e0b18); }
+  #sleep.show { display: flex; }
+  #sleep .big { font-size: 56px; }
+  #sleep h2 { font-size: 26px; margin: 10px 0; }
+  #sleep p { font-size: 17px; color: var(--muted); margin: 0 0 26px; max-width: 30ch; }
+  #sleep button { padding: 16px 40px; border-radius: 99px; border: 0; background: var(--accent); color: #fff; font-weight: 700; font-size: 18px; }
   .offline { position: fixed; top: 0; left: 0; right: 0; z-index: 30; text-align: center; background: var(--warn); color: #000; font-size: 13px; padding: 4px; display: none; }
 </style>
 </head>
@@ -131,6 +138,13 @@
   <div class="err" id="sErr"></div>
   <button class="primary" id="send">Send request</button>
   <button class="secondary" id="cancelSheet">Cancel</button>
+</div>
+
+<div id="sleep" role="dialog" aria-live="polite">
+  <div class="big">😴</div>
+  <h2 id="slTitle">Page paused</h2>
+  <p id="slText"></p>
+  <button id="slWake">Reconnect</button>
 </div>
 
 <div id="alert" role="alertdialog" aria-live="assertive">
@@ -203,6 +217,7 @@ $('#send').onclick = async () => {
   const name = $('#name').value.trim();
   if (!name) { $('#sErr').textContent = 'Please enter your name.'; $('#name').focus(); return; }
   store.set('kq-name', name);
+  wake(); // sending a request wakes a paused page
   unlockAlerts(); // this tap lets us play sounds / keep awake later
   $('#send').disabled = true;
   const r = await fetch('/api/request', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -213,21 +228,81 @@ $('#send').onclick = async () => {
 };
 
 // ---------- live updates ----------
-let es = null, lastMsg = 0;
-function connect() {
+// Battery: the connection, the screen-on lock and the silent track only run while they're needed.
+// - Nothing in the queue for the timeout (30 min by default, set by the DJ): the page goes to sleep.
+// - Wi-Fi lost: retries slow down, the silent track stops after 2 min, and the page sleeps after the timeout.
+// - The DJ (or the server's own timeout) can also put the phone to sleep.
+// A sleeping page holds no connection and plays nothing until the singer taps Reconnect or sends a request.
+let es = null, lastMsg = Date.now(), retryTimer = null, retryDelay = 2000;
+let asleep = false, idleSince = Date.now(), offlineSince = 0;
+const timeoutMs = () => (state.phoneTimeoutMin ?? 30) * 60000;
+const hasLive = () => state.tickets.some(t => ['pending', 'queued', 'up'].includes(t.status));
+
+function connect(wake) {
+  if (asleep) return;
+  clearTimeout(retryTimer); retryTimer = null;
   if (es) es.close();
-  es = new EventSource('/api/events?device=' + encodeURIComponent(device));
+  es = new EventSource('/api/events?device=' + encodeURIComponent(device) + (wake ? '&wake=1' : ''));
   es.onmessage = e => {
-    lastMsg = Date.now(); $('#offline').style.display = 'none';
+    lastMsg = Date.now(); offlineSince = 0; retryDelay = 2000; $('#offline').style.display = 'none';
     const m = JSON.parse(e.data);
+    if (m.type === 'sleep') return goSleep(m.reason);
     if (m.type === 'alert') return onAlert(m);
     state = m; render();
   };
-  es.onerror = () => { $('#offline').style.display = 'block'; };
+  es.onerror = () => lostConnection();
+}
+// We do our own retries (slower and slower) instead of the browser's fast fixed ones.
+function lostConnection() {
+  if (asleep) return;
+  if (es) { es.close(); es = null; }
+  if (!offlineSince) offlineSince = Date.now();
+  $('#offline').style.display = 'block';
+  $('#offline').textContent = Date.now() - offlineSince > 60000 ? 'No connection — check you’re on the karaoke Wi-Fi' : 'Reconnecting…';
+  if (!retryTimer) retryTimer = setTimeout(() => { retryTimer = null; connect(); }, retryDelay);
+  retryDelay = Math.min(retryDelay * 2, 60000);
 }
 // Phones suspend background tabs: reconnect as soon as we're visible again, and watchdog stale streams.
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { connect(); keepAwake(); } });
-setInterval(() => { if (Date.now() - lastMsg > 45000) connect(); }, 10000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || asleep) return;
+  retryDelay = 2000; connect(); keepAwake();
+});
+window.addEventListener('online', () => { if (!asleep) { retryDelay = 2000; connect(); } });
+setInterval(() => {
+  if (asleep) return;
+  const now = Date.now(), limit = timeoutMs();
+  if (es && now - lastMsg > 45000) lostConnection();
+  if (offlineSince && now - offlineSince > 120000) stopSilent();
+  if (limit && offlineSince && now - offlineSince > limit) return goSleep('offline');
+  if (limit && !hasLive() && now - idleSince > limit) return goSleep('idle');
+}, 10000);
+
+const SLEEP_TEXT = {
+  idle: ['Page paused', 'Nothing in the queue for a while, so we’ve paused this page to save your battery.'],
+  offline: ['Lost connection', 'We couldn’t reach the karaoke Wi-Fi, so we’ve stopped trying to save your battery.'],
+  dropped: ['Disconnected', 'The DJ has closed this connection.'],
+  asleep: ['Page paused', 'This page was paused to save your battery.'],
+};
+function goSleep(reason) {
+  asleep = true;
+  clearTimeout(retryTimer); retryTimer = null;
+  if (es) { es.close(); es = null; }
+  releaseAwake(); stopSilent();
+  try { audioCtx && audioCtx.state === 'running' && audioCtx.suspend(); } catch {}
+  const [title, text] = SLEEP_TEXT[reason] || SLEEP_TEXT.asleep;
+  $('#slTitle').textContent = title;
+  $('#slText').textContent = text + ' Tap Reconnect or request a song to carry on.';
+  $('#offline').style.display = 'none';
+  $('#sleep').classList.add('show');
+}
+function wake() {
+  if (!asleep) return;
+  asleep = false; idleSince = Date.now(); offlineSince = 0; lastMsg = Date.now(); retryDelay = 2000;
+  $('#sleep').classList.remove('show');
+  try { audioCtx && audioCtx.state === 'suspended' && audioCtx.resume(); } catch {}
+  connect(true); keepAwake();
+}
+$('#slWake').onclick = wake;
 setInterval(render, 15000);
 
 const fmtMin = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
@@ -267,7 +342,7 @@ function render() {
   $('#tickets').innerHTML = [...old.filter(() => !live.length), ...live].map(card).join('') +
     (live.length ? `<div class="keepalive ${wakeOk ? 'ok' : ''}">${wakeOk ? '● Screen will stay on — we\'ll buzz you when you\'re up' : 'Keep this page open — we\'ll buzz you when you\'re up'}</div>` : '');
   document.querySelector('main').style.paddingBottom = (40 + $('#tickets').offsetHeight) + 'px';
-  if (live.length) keepAwake(); else releaseAwake();
+  if (asleep) {} else if (live.length) { idleSince = Date.now(); keepAwake(); playSilent(); } else { releaseAwake(); stopSilent(); }
 }
 $('#tickets').addEventListener('click', async e => {
   const id = e.target.dataset.cancel; if (!id) return;
@@ -289,10 +364,13 @@ function unlockAlerts() {
     silentLoop = new Audio(silentWav());
     silentLoop.loop = true; silentLoop.volume = 0.01; silentLoop.setAttribute('playsinline', '');
   }
-  silentLoop.play().catch(() => {});
+  // Started by a tap so the phone lets us use it later; stopped again if nothing ends up in the queue.
+  silentLoop.play().then(() => setTimeout(() => { if (!hasLive()) stopSilent(); }, 8000)).catch(() => {});
   if ('Notification' in window && Notification.permission === 'default' && window.isSecureContext) Notification.requestPermission().catch(() => {});
   keepAwake();
 }
+function playSilent() { if (silentLoop && silentLoop.paused && !asleep && !offlineSince) silentLoop.play().catch(() => {}); }
+function stopSilent() { if (silentLoop && !silentLoop.paused) silentLoop.pause(); }
 function silentWav() {
   const rate = 8000, n = rate; // one second of silence, 8-bit mono
   const buf = new ArrayBuffer(44 + n), v = new DataView(buf);
@@ -355,7 +433,7 @@ function toast(t) {
 document.addEventListener('pointerdown', () => { if (!audioCtx) return; if (audioCtx.state === 'suspended') audioCtx.resume(); }, { passive: true });
 if (store.get('kq-name')) document.addEventListener('pointerdown', unlockAlerts, { once: true, passive: true });
 
-connect(); runSearch();
+connect(true); runSearch();
 </script>
 </body>
 </html>

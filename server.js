@@ -20,6 +20,7 @@ const CONFIG = {
   pin: env.DJ_PIN || '',                      // empty: a PIN is generated once and remembered
   avgSlotMin: Number(env.AVG_SLOT_MIN || 4.5),
   maxPerSinger: Number(env.MAX_PER_SINGER || 2),
+  phoneTimeoutMin: Number(env.PHONE_TIMEOUT_MIN ?? 30), // phones with nothing queued disconnect after this long (0 = never)
   karaokeApp: env.KARAOKE_APP || '',          // e.g. "KaraFun" — used by the DJ "Open" button
   openWhich: env.OPEN_FILE || 'lyrics',       // 'lyrics' (.cdg/.mcg/.zip) or 'audio' (.mp3)
   publicUrl: env.PUBLIC_URL || '',            // address phones use, when it can't be detected (e.g. in Docker)
@@ -127,6 +128,7 @@ const publicSong = s => ({ id: s.id, title: s.title, artist: s.artist, format: s
 //         or rejected / cancelled
 let state = { requests: [], settings: { avgSlotMin: CONFIG.avgSlotMin, open: true, message: '' }, durations: [] };
 try { Object.assign(state, JSON.parse(fs.readFileSync(QUEUE_FILE, 'utf8'))); } catch { /* fresh start */ }
+if (!Number.isFinite(state.settings.phoneTimeoutMin)) state.settings.phoneTimeoutMin = CONFIG.phoneTimeoutMin;
 
 let saveTimer = null;
 function save() {
@@ -182,7 +184,10 @@ function publicSummary(etas) {
 }
 
 // ---------- server-sent events ----------
-const singerClients = new Set(); // { res, device }
+const singerClients = new Set(); // { res, device, since, idleSince }
+// Phones put to sleep (timed out or dropped by the DJ). They stay asleep until the singer taps
+// Reconnect or sends a request, so an open page can't keep a phone's battery busy all night.
+const asleep = new Set();
 const djClients = new Set();
 
 function sse(res) {
@@ -199,7 +204,7 @@ function singerPayload(device, etas) {
     .filter(r => r.device === device && (ACTIVE.has(r.status) || r.status === 'up' ||
       (Date.now() - (r.doneAt || r.updatedAt || 0) < 30 * 60000)))
     .map(r => ticketView(r, etas));
-  return { type: 'state', tickets: mine, ...publicSummary(etas), now: Date.now() };
+  return { type: 'state', tickets: mine, ...publicSummary(etas), phoneTimeoutMin: state.settings.phoneTimeoutMin || 0, now: Date.now() };
 }
 
 function djPayload(etas) {
@@ -220,9 +225,50 @@ function djPayload(etas) {
     ...extra,
     mediaKinds: Object.fromEntries([current(), ...active()].filter(Boolean).map(r => [r.id, mediaKindCached(r)])),
     singersOnline: new Set([...singerClients].map(c => c.device).filter(d => !d.startsWith('display-'))).size,
+    phones: phonesView(),
   };
 }
 const isOnline = device => [...singerClients].some(c => c.device === device);
+const isDisplay = device => device.startsWith('display-');
+const hasLive = device => state.requests.some(r => r.device === device && (ACTIVE.has(r.status) || r.status === 'up'));
+
+// Tell a phone to go to sleep and close its connection. The long retry stops older pages
+// from reconnecting straight away.
+function sleepClient(c, reason) {
+  try { c.res.write('retry: 86400000\n\n'); send(c.res, { type: 'sleep', reason }); c.res.end(); } catch {}
+  singerClients.delete(c);
+}
+function sleepDevice(device, reason) {
+  asleep.add(device);
+  let n = 0;
+  for (const c of [...singerClients]) if (c.device === device) { sleepClient(c, reason); n++; }
+  broadcastDjOnly();
+  return n;
+}
+function phonesView() {
+  const now = Date.now(), byDevice = new Map();
+  for (const c of singerClients) {
+    if (isDisplay(c.device)) continue;
+    const prev = byDevice.get(c.device);
+    if (!prev || c.since < prev.since) byDevice.set(c.device, c);
+  }
+  return [...byDevice.values()].map(c => {
+    const mine = state.requests.filter(r => r.device === c.device);
+    const last = mine.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+    return { device: c.device, name: last ? last.name : '', live: mine.filter(r => ACTIVE.has(r.status) || r.status === 'up').length,
+      connectedMin: Math.floor((now - c.since) / 60000), idleMin: hasLive(c.device) ? 0 : Math.floor((now - c.idleSince) / 60000) };
+  }).sort((a, b) => b.live - a.live || b.idleMin - a.idleMin);
+}
+
+// Every 30s: phones with nothing in the queue for longer than the timeout are put to sleep.
+setInterval(() => {
+  const now = Date.now(), limit = (state.settings.phoneTimeoutMin || 0) * 60000;
+  for (const c of [...singerClients]) {
+    if (isDisplay(c.device)) continue;
+    if (hasLive(c.device)) { c.idleSince = now; continue; }
+    if (limit && now - c.idleSince >= limit) sleepDevice(c.device, 'idle');
+  }
+}, 30000);
 
 function broadcast(events = []) {
   const etas = computeEtas();
@@ -677,7 +723,9 @@ async function handle(req, res) {
       const device = String(url.searchParams.get('device') || '').slice(0, 64);
       if (!device) { res.writeHead(400); return res.end(); }
       sse(res);
-      const c = { res, device };
+      if (url.searchParams.get('wake') === '1') asleep.delete(device);
+      const c = { res, device, since: Date.now(), idleSince: Date.now() };
+      if (asleep.has(device)) { sleepClient(c, 'asleep'); return; }
       singerClients.add(c);
       send(res, singerPayload(device, computeEtas()));
       req.on('close', () => { singerClients.delete(c); broadcastDjOnly(); });
@@ -693,6 +741,7 @@ async function handle(req, res) {
       if (!song) return json(req, res, 400, { error: 'Song not found' });
       if (!name) return json(req, res, 400, { error: 'Please enter your name' });
       if (!device) return json(req, res, 400, { error: 'Missing device id' });
+      asleep.delete(device); // sending a request wakes a sleeping phone
       if (!state.settings.open) return json(req, res, 403, { error: 'Requests are closed right now' });
       const mine = state.requests.filter(r => r.device === device && (ACTIVE.has(r.status) || r.status === 'up'));
       if (mine.length >= CONFIG.maxPerSinger) return json(req, res, 429, { error: `You can have up to ${CONFIG.maxPerSinger} songs in the queue at once` });
@@ -824,8 +873,15 @@ async function handle(req, res) {
         if (typeof b.open === 'boolean') state.settings.open = b.open;
         if (b.avgSlotMin) { state.settings.avgSlotMin = Math.min(15, Math.max(1, Number(b.avgSlotMin))); state.durations = []; }
         if (typeof b.message === 'string') state.settings.message = b.message.slice(0, 140);
+        if (b.phoneTimeoutMin !== undefined && Number.isFinite(Number(b.phoneTimeoutMin))) state.settings.phoneTimeoutMin = Math.min(240, Math.max(0, Math.round(Number(b.phoneTimeoutMin))));
         broadcast([]);
         return json(req, res, 200, { ok: true });
+      }
+      if (p === '/api/dj/drop') { // disconnect one phone, or every phone with nothing in the queue
+        let n = 0;
+        if (b.idle) { for (const d of new Set([...singerClients].map(c => c.device))) if (!isDisplay(d) && !hasLive(d)) n += sleepDevice(d, 'dropped'); }
+        else if (b.device && !isDisplay(String(b.device))) n = sleepDevice(String(b.device), 'dropped');
+        return json(req, res, 200, { ok: true, dropped: n });
       }
       if (p === '/api/dj/clear') {
         state.requests = state.requests.filter(r => ACTIVE.has(r.status) || r.status === 'up');
