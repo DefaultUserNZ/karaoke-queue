@@ -164,7 +164,7 @@ function ticketView(r, etas) {
   return {
     id: r.id, name: r.name, title: r.title, artist: r.artist, status: r.status,
     position: e ? e.position : null, etaMs: e ? e.etaMs : null,
-    createdAt: r.createdAt, note: r.note || '',
+    createdAt: r.createdAt, updatedAt: r.updatedAt, note: r.note || '',
   };
 }
 

@@ -323,6 +323,8 @@ function render() {
     (state.open === false ? `<div class="notice">Requests are paused by the DJ.</div>` : '');
   const live = state.tickets.filter(t => ['pending', 'queued', 'up'].includes(t.status));
   const old = state.tickets.filter(t => !live.includes(t)).slice(0, 2);
+  // A song declined in the last 15 minutes stays on screen, even when the singer has another song waiting.
+  const declined = state.tickets.filter(t => t.status === 'rejected' && (state.now || Date.now()) - (t.updatedAt || 0) < 15 * 60000);
   const card = t => {
     const pos = t.status === 'up' ? '<b>🎤</b><small>Now</small>' : t.position ? `<b>${t.position}</b><small>in line</small>` : '<b>–</b>';
     let eta = '';
@@ -339,7 +341,7 @@ function render() {
       <div class="eta">${eta || esc(t.artist)}</div>
     </div>`;
   };
-  $('#tickets').innerHTML = [...old.filter(() => !live.length), ...live].map(card).join('') +
+  $('#tickets').innerHTML = (live.length ? [...declined, ...live] : old).map(card).join('') +
     (live.length ? `<div class="keepalive ${wakeOk ? 'ok' : ''}">${wakeOk ? '● Screen will stay on — we\'ll buzz you when you\'re up' : 'Keep this page open — we\'ll buzz you when you\'re up'}</div>` : '');
   document.querySelector('main').style.paddingBottom = (40 + $('#tickets').offsetHeight) + 'px';
   if (asleep) {} else if (live.length) { idleSince = Date.now(); keepAwake(); playSilent(); } else { releaseAwake(); stopSilent(); }
@@ -410,6 +412,7 @@ let buzzTimer = null;
 function onAlert(a) {
   const show = (icon, title, flash) => {
     $('#aIcon').textContent = icon; $('#aTitle').textContent = title; $('#aText').textContent = a.text;
+    $('#aOk').textContent = { up: "OK, I'm coming!", next: "OK, I'll be ready" }[a.kind] || 'OK';
     $('#alert').classList.add('show'); $('#alert').classList.toggle('flash', !!flash);
   };
   if (a.kind === 'accepted') { buzz([200, 100, 200]); chime(1); toast(a.text); }
