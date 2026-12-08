@@ -260,6 +260,20 @@
   </div>
 </div>
 
+<div class="modal" id="decline" hidden>
+  <form class="box" role="dialog" aria-modal="true" aria-labelledby="dcTitle" style="width:min(460px,100%)">
+    <div class="head"><h2 id="dcTitle" style="margin:0">Decline this request?</h2><div class="stat" id="dcSong" style="margin-top:6px"></div></div>
+    <div style="padding:14px 16px">
+      <label class="stat" for="dcNote">Optional note to the singer</label>
+      <input type="text" id="dcNote" maxlength="120" placeholder="e.g. Not in the songbook tonight" style="margin-top:6px">
+    </div>
+    <div class="foot">
+      <button class="btn" type="button" id="dcCancel">Cancel</button>
+      <button class="btn bad" type="submit" id="dcOk">Decline</button>
+    </div>
+  </form>
+</div>
+
 <div class="modal" id="picker" hidden>
   <div class="box" role="dialog" aria-modal="true" aria-labelledby="pkTitle">
     <div class="head">
@@ -415,7 +429,7 @@ document.addEventListener('click', async e => {
   if (a === 'copy') { copy(b.dataset.path); return; }
   if (a === 'p') { const cmd = b.dataset.cmd; const r = await api('player', { cmd, id }); if (r.ok && cmd === 'external') toast('Opening in app…'); return; }
   if (a === 'open' || a === 'reveal') { const r = await api('file', { id, mode: a }); if (r.ok) toast(a === 'open' ? 'Opening…' : `Shown in ${revealLabel}`); return; }
-  if (a === 'reject') { const note = prompt('Decline this request? Optional note to the singer:', ''); if (note === null) return; return api('action', { id, action: a, note }); }
+  if (a === 'reject') return askDecline(id);
   if (a === 'remove' && !confirm('Remove from history?')) return;
   const item = S.queue.find(x => x.id === id);
   const r = await api('action', { id, action: a });
@@ -440,6 +454,27 @@ $('#phones').addEventListener('click', e => {
   api('drop', { device: b.dataset.drop }).then(r => r.ok && toast('Phone disconnected'));
 });
 $('#saveMsg').onclick = () => api('settings', { message: $('#message').value }).then(r => r.ok && toast('Message sent to all phones'));
+// Decline asks for an optional note in our own dialog: the desktop app has no prompt() box.
+let declineId = null;
+function askDecline(id) {
+  const r = [S.current, ...S.queue].find(x => x && x.id === id);
+  declineId = id;
+  $('#dcSong').innerHTML = r ? `<b>${esc(r.name)}</b> — ${esc(r.title)}` : '';
+  $('#dcNote').value = '';
+  $('#decline').hidden = false;
+  $('#dcNote').focus();
+}
+const closeDecline = () => { $('#decline').hidden = true; declineId = null; };
+$('#dcCancel').onclick = closeDecline;
+$('#decline').addEventListener('click', e => { if (e.target === $('#decline')) closeDecline(); });
+$('#decline').addEventListener('keydown', e => { if (e.key === 'Escape') closeDecline(); });
+$('#decline form').onsubmit = async e => {
+  e.preventDefault();
+  const id = declineId; if (!id) return;
+  closeDecline();
+  const r = await api('action', { id, action: 'reject', note: $('#dcNote').value.trim() });
+  if (r.ok) toast('Request declined');
+};
 $('#clearHist').onclick = () => confirm('Clear history?') && api('clear');
 $('#rescan').onclick = async () => { $('#rescan').disabled = true; $('#rescan').textContent = 'Scanning…'; const r = await api('rescan'); $('#rescan').disabled = false; $('#rescan').textContent = '↻ Rescan'; if (r.ok) toast(`Indexed ${r.count} songs`); };
 
