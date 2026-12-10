@@ -8,6 +8,8 @@ const AUDIO = new Set(['.mp3', '.wav', '.ogg', '.m4a']);
 const GRAPHICS = new Set(['.cdg', '.mcg']);
 const STANDALONE = new Set(['.zip', '.kar', '.mid', '.mp4', '.mkv', '.avi', '.mov', '.mpg', '.mpeg', '.vob', '.wmv']);
 const SKIP_DIRS = /^(\.|\$RECYCLE\.BIN$|System Volume Information$)/i;
+// Bump when naming rules change, so saved songbooks are rescanned on the next start.
+const VERSION = 2;
 
 // ---------- catalog parsers ----------
 
@@ -74,10 +76,12 @@ function loadCatalog(dir, entries) {
 }
 
 // "SF12312 Bruno Mars - Locked Out Of Heaven" / "05008 - Aaliyah - Are You That Somebody"
+// "SF-1100020 - 10CC - I'm Mandy Fly Me" / "ZPCP2023-1-01 - Beyonce - Cuff It"
 function nameFromFilename(base) {
   let s = base.replace(/_/g, ' ').replace(/\.(cdg|mcg)$/i, '');
   let code = '';
-  const m = s.match(/^([A-Z]{2,4}[- ]?\d{3,6}(?:-\d{1,3})?|\d{3,6})\s*(?:-\s*)?(.*)$/);
+  // (?!\d): never split a disc code part-way through its digits
+  const m = s.match(/^([A-Z]{2,5}[- ]?\d{3,8}(?:-\d{1,3}){0,2}|\d{3,8})(?!\d)\s*(?:-\s*)?(.*)$/);
   if (m && m[2] && /[a-z]/i.test(m[2])) { code = m[1]; s = m[2]; }
   const parts = s.split(/\s+-\s+/);
   if (parts.length >= 2) return { artist: clean(parts[0]), title: clean(parts.slice(1).join(' - ')), code };
@@ -170,10 +174,10 @@ function scan(roots, log = () => {}) {
   songs.sort((a, b) => sortKey(a).localeCompare(sortKey(b), 'en', { sensitivity: 'base' })
     || a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }));
   songs.forEach((s, i) => { s.id = String(i + 1); });
-  return { songs, dupes, scannedAt: new Date().toISOString(), roots };
+  return { version: VERSION, songs, dupes, scannedAt: new Date().toISOString(), roots };
 }
 
-module.exports = { scan, parseMpl, parseDelimited, nameFromFilename };
+module.exports = { VERSION, scan, parseMpl, parseDelimited, nameFromFilename };
 
 if (require.main === module) {
   const roots = process.argv.slice(2);

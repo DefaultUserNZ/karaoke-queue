@@ -9,7 +9,7 @@ const os = require('os');
 const crypto = require('crypto');
 const zlib = require('zlib');
 const { execFile, execFileSync } = require('child_process');
-const { scan } = require('./indexer');
+const { scan, VERSION: INDEX_VERSION } = require('./indexer');
 
 // ---------- config ----------
 const env = process.env;
@@ -942,7 +942,9 @@ function ensureCert() {
 // ---------- start ----------
 try { setIndex(JSON.parse(fs.readFileSync(INDEX_FILE, 'utf8'))); } catch { /* no cache yet */ }
 const rootsChanged = JSON.stringify(index.roots) !== JSON.stringify(CONFIG.roots.filter(r => fs.existsSync(r)));
-if (!index.songs.length || env.RESCAN === '1' || rootsChanged) rescan();
+const oldRules = (index.version || 1) !== INDEX_VERSION; // song names were read with older rules
+if (oldRules && index.songs.length) console.log('Song naming rules have changed: rescanning.');
+if (!index.songs.length || env.RESCAN === '1' || rootsChanged || oldRules) rescan();
 else console.log(`Loaded ${index.songs.length} songs from cache (scanned ${index.scannedAt}). Use "Rescan" on the DJ page after adding songs.`);
 
 const server = http.createServer(handle);
