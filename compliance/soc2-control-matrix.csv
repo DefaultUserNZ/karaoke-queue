@@ -1,0 +1,39 @@
+Criterion,Requirement,How it is met,ISO 27001 Annex A,Evidence
+CC1.1,Commitment to integrity and ethical values,Owner commits to the information security policy and its acceptable use rules.,"5.1, 5.4, 5.10",Signed policy approval in evidence log
+CC1.2,Board oversight independent of management,Not applicable to a sole trader; the yearly management review stands in for oversight. Auditors will note this as a scoping limitation.,"5.4, 5.35",Management review record
+CC1.3,"Structures, reporting lines, authorities and responsibilities","Owner holds all roles, documented.",5.2,"Information security policy, roles section"
+CC1.4,"Commitment to attract, develop and retain competent individuals",Yearly security training for the owner.,6.3,Training entry in evidence log
+CC1.5,Accountability for internal control responsibilities,Owner accountable; quarterly self-review.,"5.4, 5.36",Quarterly review entries
+CC2.1,"Uses relevant, quality information to support internal control","Asset inventory, risk register, supplier register kept current.","5.9, 5.19",Registers with review dates
+CC2.2,Internal communication of objectives and responsibilities,Policies kept in the repository next to the code.,5.1,compliance/ folder history
+CC2.3,Communication with external parties,"SECURITY.md, privacy page/notice, README security notes, release notes.","5.24, 5.34, 6.8","SECURITY.md, privacy notice"
+CC3.1,Specifies objectives to identify and assess risks,Security objectives in the information security policy.,5.1,Policy objectives section
+CC3.2,Identifies and analyses risk,"Risk register with likelihood x impact scoring, reviewed yearly and after incidents.","5.7, risk methodology",Risk register
+CC3.3,Considers the potential for fraud,Account takeover and malicious release scenarios are in the risk register.,5.7,Risk register R-items on account takeover
+CC3.4,Identifies and assesses significant changes,"PR template asks whether a change adds data, third parties or attack surface.","5.8, 8.32",Merged PRs
+CC4.1,Ongoing and/or separate evaluations,Monthly automated compliance check; quarterly self-review; yearly independent review planned.,"5.35, 5.36","Workflow runs, review entries"
+CC4.2,Communicates deficiencies,Failed checks open as GitHub workflow failures / issues and are tracked to closure.,5.36,Issues labelled compliance
+CC5.1,Selects and develops control activities that mitigate risks,Statement of Applicability links each risk treatment to a control.,SoA,statement-of-applicability.csv
+CC5.2,General controls over technology,"Branch protection, CI security scanning, dependency updates, MFA.","8.4, 8.8, 8.25","Repository settings screenshots, workflow runs"
+CC5.3,Deploys control activities through policies and procedures,Topic policies in compliance/policies.,"5.1, 5.37",Policies
+CC6.1,"Logical access security software, infrastructure and architectures","MFA, least privilege, private repo where needed, PIN-protected admin API where applicable.","5.15, 8.2, 8.3, 8.5",Access review
+CC6.2,Registers and authorises new users,Only the owner; any collaborator added via PR to the access register first.,"5.16, 5.18",Access register
+CC6.3,Modifies and removes access based on roles,"Quarterly access review removes unused tokens, apps and collaborators.",5.18,Quarterly access review entries
+CC6.4,Restricts physical access,"Carved out to suppliers (GitHub, Cloudflare data centres); owner devices encrypted.","7.x (supplier), 7.9",Supplier SOC 2 reports
+CC6.5,Disposes of assets securely,Device erase before disposal.,7.14,Disposal entries
+CC6.6,Protects against threats from outside system boundaries,"HTTPS, security headers, brute-force lockout where applicable, no inbound services operated.","8.20, 8.21",Header check output
+CC6.7,Restricts transmission and movement of information,TLS for all hosted traffic; personal data stays on the user's device.,"5.14, 8.24",Architecture/data flow
+CC6.8,Prevents or detects unauthorised or malicious software,"Dependency scanning, SAST, secret scanning, Gatekeeper/XProtect on build Mac, release checksums.","8.7, 8.8",Workflow runs
+CC7.1,Detects configuration changes and new vulnerabilities,"Dependabot, code scanning, configuration in git.","8.8, 8.9",Dependabot/scan alerts
+CC7.2,Monitors system components for anomalies,"GitHub security log, hosting analytics, alert emails.","8.15, 8.16",Quarterly log review entries
+CC7.3,Evaluates security events,Triage in the incident response plan.,5.25,Incident log
+CC7.4,Responds to identified security incidents,Incident response runbooks.,5.26,"Incident log, post-incident reviews"
+CC7.5,Recovers from identified security incidents,"Rollback/restore procedures, yearly restore test.","5.26, 5.30",Restore test entry
+CC8.1,"Authorises, designs, develops, tests, approves and implements changes","Pull requests with checklist, CI checks, owner approval, tagged releases.","8.25-8.29, 8.32","Merged PRs, releases"
+CC9.1,Identifies and mitigates risks from business disruption,Continuity plan with RTO/RPO.,"5.29, 5.30",Continuity plan
+CC9.2,Assesses and manages vendor and business partner risk,Supplier register with yearly review of their SOC 2/ISO reports.,5.19-5.22,Supplier register
+A1.1,Maintains and monitors processing capacity,Static/self-hosted design; supplier limits tracked.,8.6,Supplier register
+A1.2,"Environmental protections, backup and recovery infrastructure",Supplier-run infrastructure; backups and rollback.,"8.13, 8.14",Backup entries
+A1.3,Tests recovery plan procedures,Yearly restore/redeploy test.,5.30,Restore test entry
+C1.1,Identifies and maintains confidential information,Classification scheme and asset inventory.,"5.12, 5.13",Asset inventory
+C1.2,Disposes of confidential information,Retention schedule and secure deletion.,8.10,Retention schedule
