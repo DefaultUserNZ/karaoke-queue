@@ -26,6 +26,9 @@ jobs:
 
   secrets:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read   # gitleaks reads the PR's commits
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,3 +45,15 @@ jobs:
       - uses: actions/dependency-review-action@v4
         with:
           fail-on-severity: high
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      # Lists every advisory; blocks only on critical. High findings are tracked in
+      # compliance/registers/risk-register.md with the 30-day deadline from the vulnerability policy.
+      - run: npm audit --audit-level=critical
