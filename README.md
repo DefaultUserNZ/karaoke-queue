@@ -228,6 +228,12 @@ Phones only stay connected, keep the screen on and play the silent loop while th
 1. **Captive portal**: if the venue router supports a splash or captive-portal page (UniFi, Omada, OpenWrt and most hospitality routers do), set its portal URL to the request page. Guests scan only the Wi-Fi QR, and the phone pops the song search open automatically. Note that the iPhone's pop-up portal browser is limited, so guests may need to tap "open in Safari" for the buzzer to keep working.
 2. **Make the request page reachable from the internet** (for example with a Cloudflare Tunnel), and put that address in "Request page address". One QR then works on mobile data, with no Wi-Fi needed. This needs a stronger DJ PIN, or DJ access limited to this Mac.
 
+## Security
+
+- The DJ console needs the DJ PIN. New installs get a 6-digit PIN; you can set your own (4–8 digits) in Settings. A device that enters the wrong PIN 10 times is locked out for 15 minutes (the computer running the app never is).
+- Run it on a password-protected (WPA2/WPA3) Wi-Fi. Traffic on the venue network is plain HTTP unless you set `HTTPS_PORT`.
+- To report a vulnerability, see [SECURITY.md](SECURITY.md). The security programme (ISO 27001 / SOC 2 controls) is in [`compliance/`](compliance/README.md).
+
 ## Licence
 
 [MIT](LICENSE). You're free to use, change and share it, including commercially, as long as the licence notice stays with the code. The bundled QR library (`public/vendor/qrcode-generator.js`) is also MIT, © Kazuhiko Arase.

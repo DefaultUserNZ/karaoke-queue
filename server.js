@@ -51,7 +51,7 @@ try { saved = { ...saved, ...JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) };
 // Folders the DJ picked win over KARAOKE_ROOTS, as long as at least one of them still exists.
 if (Array.isArray(saved.roots) && saved.roots.some(r => fs.existsSync(r))) CONFIG.roots = saved.roots;
 if (!CONFIG.pin) {
-  if (!/^\d{4,8}$/.test(saved.pin || '')) { saved.pin = String(crypto.randomInt(1000, 9999)); fs.writeFileSync(CONFIG_FILE, JSON.stringify({ ...saved, roots: CONFIG.roots }, null, 1)); }
+  if (!/^\d{4,8}$/.test(saved.pin || '')) { saved.pin = String(crypto.randomInt(100000, 1000000)); fs.writeFileSync(CONFIG_FILE, JSON.stringify({ ...saved, roots: CONFIG.roots }, null, 1)); }
   CONFIG.pin = saved.pin;
 }
 function saveConfig() { saved.roots = CONFIG.roots; saved.cfgVersion = Date.now(); fs.writeFileSync(CONFIG_FILE, JSON.stringify(saved, null, 1)); }
@@ -649,10 +649,46 @@ function listDirs(dir) {
   return { path: dir, parent: path.dirname(dir) === dir ? null : path.dirname(dir), dirs, karaokeFiles: files, shortcuts };
 }
 
-const djAuthed = (req, url) => (req.headers['x-dj-pin'] || url.searchParams.get('pin')) === CONFIG.pin;
+// DJ PIN check. Constant-time compare, and an address that gets the PIN wrong too often is locked out
+// for a while, so the PIN can't be guessed by trying every number from another device on the Wi-Fi.
+const PIN_MAX_FAILS = 10, PIN_WINDOW_MS = 10 * 60000, PIN_LOCK_MS = 15 * 60000;
+const pinFails = new Map(); // address -> { n, first, lockedUntil }
+const isLoopback = a => a === '127.0.0.1' || a === '::1';
+// Behind a tunnel or reverse proxy on this computer (e.g. Cloudflare Tunnel) every request arrives from
+// 127.0.0.1, so use the address the proxy passes on. Forwarded headers are trusted only from loopback.
+function clientAddr(req) {
+  const sock = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  if (!isLoopback(sock)) return sock;
+  const fwd = req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
+  return fwd ? 'fwd:' + fwd : sock;
+}
+const pinLocked = req => { const f = pinFails.get(clientAddr(req)); return !!f && f.lockedUntil > Date.now(); };
+function pinMatches(given) {
+  const a = Buffer.from(String(given || '')), b = Buffer.from(String(CONFIG.pin));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function djAuthed(req, url) {
+  const addr = clientAddr(req), now = Date.now();
+  const ok = pinMatches(req.headers['x-dj-pin'] || url.searchParams.get('pin'));
+  // This computer itself is never locked out (open player windows retry with an old PIN after a PIN change).
+  if (isLoopback(addr)) return ok;
+  let f = pinFails.get(addr);
+  if (f && f.lockedUntil > now) return false;
+  if (ok) { pinFails.delete(addr); return true; }
+  if (!f || now - f.first > PIN_WINDOW_MS) f = { n: 0, first: now, lockedUntil: 0 };
+  f.n++;
+  if (f.n >= PIN_MAX_FAILS) { f.lockedUntil = now + PIN_LOCK_MS; console.warn(`[security] ${addr} locked out of the DJ console for 15 min after ${f.n} wrong PINs`); }
+  pinFails.set(addr, f);
+  if (pinFails.size > 5000) for (const [k, v] of pinFails) if (v.lockedUntil < now && now - v.first > PIN_WINDOW_MS) pinFails.delete(k);
+  return false;
+}
+const denyDj = (req, res) => json(req, res, pinLocked(req) ? 429 : 401, { error: pinLocked(req) ? 'Too many wrong PINs. Try again in 15 minutes.' : 'Wrong PIN' });
 const recentRequests = new Map(); // device -> [timestamps], light flood control
 
+const SECURITY_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer' };
+
 async function handle(req, res) {
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
   try {
@@ -684,7 +720,7 @@ async function handle(req, res) {
       return;
     }
     if (p === '/api/player/outputs' && req.method === 'POST') { // main player lists its sound devices
-      if (!djAuthed(req, url)) return json(req, res, 401, { error: 'Wrong PIN' });
+      if (!djAuthed(req, url)) return denyDj(req, res);
       const b = await readBody(req);
       player.outputs = (Array.isArray(b.outputs) ? b.outputs : []).slice(0, 30).map(o => ({ id: String(o.id || '').slice(0, 200), label: String(o.label || '').slice(0, 120) }));
       if (b.sink) player.sink = { ok: !!b.sink.ok, label: String(b.sink.label || '').slice(0, 120), error: String(b.sink.error || '').slice(0, 200) };
@@ -692,7 +728,7 @@ async function handle(req, res) {
       return json(req, res, 200, { ok: true });
     }
     if (p === '/api/player/report' && req.method === 'POST') {
-      if (!djAuthed(req, url)) return json(req, res, 401, { error: 'Wrong PIN' });
+      if (!djAuthed(req, url)) return denyDj(req, res);
       playerReport(await readBody(req));
       return json(req, res, 200, { ok: true });
     }
@@ -772,7 +808,7 @@ async function handle(req, res) {
 
     // --- DJ API ---
     if (p.startsWith('/api/dj/')) {
-      if (!djAuthed(req, url)) return json(req, res, 401, { error: 'Wrong PIN' });
+      if (!djAuthed(req, url)) return denyDj(req, res);
       if (p === '/api/dj/events') {
         sse(res); djClients.add(res);
         send(res, djPayload(computeEtas()));
