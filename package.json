@@ -1,7 +1,7 @@
 {
   "name": "karaoke-queue",
   "productName": "Karaoke Queue",
-  "version": "1.3.7",
+  "version": "1.3.8",
   "license": "MIT",
   "description": "Karaoke song search and request queue with a phone buzzer and DJ console",
   "main": "desktop/main.js",
@@ -14,8 +14,11 @@
     "docker:build": "docker build -t karaoke-queue:latest ."
   },
   "devDependencies": {
-    "electron": "33.2.1",
-    "electron-builder": "25.1.8"
+    "electron": "45.7.0",
+    "electron-builder": "26.18.1"
+  },
+  "overrides": {
+    "tar": "^8.1.8"
   },
   "build": {
     "appId": "app.karaokequeue.desktop",

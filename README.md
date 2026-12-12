@@ -34,7 +34,7 @@ These links always download the [latest release](../../releases/latest) · [rele
 
 | | Best for | Download |
 |---|---|---|
-| **Mac app** | the DJ's Mac laptop | [`Karaoke-Queue-mac-arm64.dmg`](https://github.com/DefaultUserNZ/karaoke-queue/releases/latest/download/Karaoke-Queue-mac-arm64.dmg) — Apple Silicon, M1–M4<br>[`Karaoke-Queue-mac-x64.dmg`](https://github.com/DefaultUserNZ/karaoke-queue/releases/latest/download/Karaoke-Queue-mac-x64.dmg) — older Intel Macs |
+| **Mac app** | the DJ's Mac laptop | [`Karaoke-Queue-mac-arm64.dmg`](https://github.com/DefaultUserNZ/karaoke-queue/releases/latest/download/Karaoke-Queue-mac-arm64.dmg) — Apple Silicon, M1–M4<br>[`Karaoke-Queue-mac-x64.dmg`](https://github.com/DefaultUserNZ/karaoke-queue/releases/latest/download/Karaoke-Queue-mac-x64.dmg) — older Intel Macs<br>Needs macOS 13 Ventura or later |
 | **Windows app** | a Windows PC or laptop | [`Karaoke-Queue-win-x64.exe`](https://github.com/DefaultUserNZ/karaoke-queue/releases/latest/download/Karaoke-Queue-win-x64.exe) |
 | **Docker** | an always-on PC, server or NAS | [`karaoke-queue-docker-amd64.tar`](https://github.com/DefaultUserNZ/karaoke-queue/releases/latest/download/karaoke-queue-docker-amd64.tar) — most PCs and NAS boxes<br>[`karaoke-queue-docker-arm64.tar`](https://github.com/DefaultUserNZ/karaoke-queue/releases/latest/download/karaoke-queue-docker-arm64.tar) — Raspberry Pi, Apple Silicon<br>or build it yourself with `docker-compose.yml` |
 
