@@ -1,0 +1,5 @@
+# Every change, and especially security controls, is reviewed by the owner (ISO 27001 8.4, 8.32).
+*                     @DefaultUserNZ
+/compliance/          @DefaultUserNZ
+/.github/             @DefaultUserNZ
+/SECURITY.md          @DefaultUserNZ

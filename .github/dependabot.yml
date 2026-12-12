@@ -1,0 +1,14 @@
+# ISO 27001 8.8 / SOC 2 CC7.1: weekly dependency and base-image updates, reviewed through pull requests.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      electron: { patterns: ["electron", "electron-builder"] }
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
