@@ -82,7 +82,7 @@ jobs:
         run: |
           rm -f SHA256SUMS-*.txt
           sha256sum *.dmg *.exe *.tar | tee SHA256SUMS.txt
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             assets/*.dmg
