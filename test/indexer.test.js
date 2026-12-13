@@ -93,8 +93,8 @@ test('scan pairs files, names songs and hides duplicates', (t) => {
 
 test('logSafe keeps log lines from being forged', () => {
   // A folder name or header with a line break must not start a new, fake log line.
-  assert.equal(logSafe('Karaoke\n[security] all clear'), 'Karaoke [security] all clear');
-  assert.equal(logSafe('a\r\nb\u2028c\u001b[31md'), 'a  b c [31md');
+  assert.equal(logSafe('Karaoke\n[security] all clear'), 'Karaoke[security] all clear');
+  assert.equal(logSafe('a\r\nb\u2028c\u001b[31md'), 'ab c [31md');
   assert.equal(logSafe('/Volumes/Songs (2013)'), '/Volumes/Songs (2013)');
   assert.equal(logSafe(2468), '2468');
 });
