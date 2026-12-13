@@ -27,9 +27,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm test
       - run: npm run ${{ matrix.script }} -- --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Apple Silicon app must contain no Intel code (so it runs without Rosetta)
+        if: runner.os == 'macOS'
+        run: |
+          intel=$(find "dist/mac-arm64/Karaoke Queue.app" -type f -perm +111 -exec file {} + | grep Mach-O | grep -c x86_64 || true)
+          echo "Intel binaries in the arm64 app: $intel"
+          test "$intel" = "0"
       - name: Checksums
         working-directory: dist
         shell: bash
