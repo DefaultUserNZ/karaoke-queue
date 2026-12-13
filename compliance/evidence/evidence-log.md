@@ -20,7 +20,8 @@ a screenshot in this folder).
 | 2026-12-11 | Clause 6.1.2 | Initial risk assessment | `registers/risk-register.md` |
 | 2026-12-11 | 8.8, 8.25 | Security scanning, Dependabot and compliance-check workflows added | `.github/workflows/` |
 | 2026-12-13 | 8.29 | Automated tests added (12 tests) and required on every pull request; release builds run them first | `.github/workflows/test.yml`, `test/` |
-| 2026-12-13 | 8.32 | Branch protection on `main` and release-tag protection enabled | Settings › Branches / Rules (screenshot to add) |
+| 2026-12-13 | 8.32 | Branch protection on `main`: pull request required, 10 required checks (tests on Linux/Windows, Docker, CodeQL, secrets, dependency review, npm audit, compliance check), no force-push or deletion. Ruleset "Protect release tags" stops `v*` tags being moved or deleted | Settings › Branches and Settings › Rules (screenshot to add) |
+| 2026-12-13 | 8.8, 5.24, 6.8 | Dependabot alerts and security updates, dependency graph, secret scanning with push protection, and private vulnerability reporting turned on (dependency review could not run before the dependency graph was on) | Settings › Code security (screenshot to add) |
 | 2026-12-13 | Clause 6.1.2 | Risk register reviewed: R9 (broken change) and R10 (song drive loss) added; R3, R8 updated | `registers/risk-register.md` |
 |  | 5.18 | Quarterly access review | |
 |  | 8.16 | Quarterly GitHub security log review | |
