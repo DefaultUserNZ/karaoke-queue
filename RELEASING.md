@@ -40,11 +40,13 @@ If a check fails: delete the draft and the tag (`git push --delete origin v1.2.3
 
 ## 4. Update the SoundBitch website
 
-The Karaoke Queue page on soundbitch.nz shows the current version.
+The Karaoke Queue page on soundbitch.nz shows the current version. The site lives in [DefaultUserNZ/soundbitch-site](https://github.com/DefaultUserNZ/soundbitch-site), and every merge to its `main` deploys automatically.
 
-1. Change the "Current version" line in the site's `karaoke/index.html`.
-2. Upload the site as a production deployment in Cloudflare Pages.
-3. Check it's live: load `https://soundbitch.nz/karaoke/` and confirm the new version shows. Uploading the wrong zip is easy, so always check.
+1. In soundbitch-site, branch from `main` and change the "Current version" line in `karaoke/index.html`.
+2. Open a pull request. The **Site check** (broken links, nothing private) must pass.
+3. Merge. The **Deploy** workflow publishes to Cloudflare Pages, then fails unless soundbitch.nz is serving that commit. Check its run is green.
+
+The deploy uses the Cloudflare API token `soundbitch-site deploy` (Cloudflare Pages: Edit, this account only), stored as the `CLOUDFLARE_API_TOKEN` secret in the repository's `production` environment. It expires on 13 December 2027: before then, roll it in Cloudflare and store the new value with `gh secret set CLOUDFLARE_API_TOKEN --env production -R DefaultUserNZ/soundbitch-site`.
 
 ## 5. Back up the song drive
 
