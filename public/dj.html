@@ -102,6 +102,9 @@
   @media (max-width: 700px) { #pPreview { width: 140px; height: 101px; } }
   .badge.mcg { background: #ffb54733; color: var(--warn); } .badge.missing { background: #ff5c5c33; color: var(--bad); }
   .elapsed { font-variant-numeric: tabular-nums; color: var(--accent2); font-weight: 700; }
+  .credit { display: block; padding-bottom: 16px; width: fit-content; margin: 4px auto; color: var(--muted); text-decoration: none; font-size: 12px; }
+  .credit img { height: 1em; width: 1em; vertical-align: -0.12em; border-radius: 2px; }
+  .credit:hover { color: var(--text); }
 </style>
 </head>
 <body>
@@ -258,6 +261,7 @@
       </div>
     </aside>
   </div>
+  <a class="credit" href="https://soundbitch.nz" target="_blank" rel="noopener">Created by <img src="/img/soundbitch.png" alt=""> SoundBitch · soundbitch.nz</a>
 </div>
 
 <div class="modal" id="decline" hidden>

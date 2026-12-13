@@ -130,6 +130,8 @@ docker build -t karaoke-queue .
 
 Both desktop builds run on this Mac; Windows doesn't need Wine. The Mac app is ad-hoc signed. For one-click opening on other Macs you'd need an Apple Developer ID ($99/yr) to sign and notarize it, and a Windows code-signing certificate removes the SmartScreen warning.
 
+Official releases aren't built this way: GitHub Actions builds them from a version tag, with checksums and build provenance (see [RELEASING.md](RELEASING.md)).
+
 ## How it works
 
 | Singer phone | DJ console |
@@ -233,6 +235,7 @@ Phones only stay connected, keep the screen on and play the silent loop while th
 - The DJ console needs the DJ PIN. New installs get a 6-digit PIN; you can set your own (4–8 digits) in Settings. A device that enters the wrong PIN 10 times is locked out for 15 minutes (the computer running the app never is).
 - Run it on a password-protected (WPA2/WPA3) Wi-Fi. Traffic on the venue network is plain HTTP unless you set `HTTPS_PORT`.
 - To report a vulnerability, see [SECURITY.md](SECURITY.md). The security programme (ISO 27001 / SOC 2 controls) is in [`compliance/`](compliance/README.md).
+- **Tests and releases:** `npm test` runs the automated tests (song naming, the request and decline flow, PIN checks and lockout, path traversal, security headers), with no `npm install` needed. GitHub runs them on every pull request, and `main` only accepts changes that pass them. How changes and releases are made: [RELEASING.md](RELEASING.md).
 
 ## Licence
 

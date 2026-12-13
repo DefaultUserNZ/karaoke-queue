@@ -23,6 +23,10 @@
 
 Source: GitHub + Time Machine. Releases: GitHub Releases keeps every version. User data: on each DJ's own machine (`data/` folder or `karaoke-data` volume), which they back up.
 
+**SoundBitch's song library** (the karaoke drive the app indexes) is kept as a second copy on another drive,
+stored apart from the DJ gear. Update the copy whenever songs are added, for example
+`rsync -a "/Volumes/<song drive>/" "/Volumes/<backup drive>/"`, and play a few songs from it each quarter.
+
 Time Machine disks are encrypted. A second copy of the repository (e.g. `git bundle` stored in an encrypted
 cloud drive) is made at each release.
 

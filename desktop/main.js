@@ -1,6 +1,6 @@
 // Desktop app (Mac + Windows): runs the karaoke server inside the app and opens the DJ console.
 'use strict';
-const { app, BrowserWindow, dialog, shell, ipcMain, screen, Menu, powerSaveBlocker, clipboard, session } = require('electron');
+const { app, BrowserWindow, dialog, shell, ipcMain, screen, Menu, powerSaveBlocker, clipboard, session, nativeImage } = require('electron');
 const path = require('path');
 const net = require('net');
 
@@ -148,6 +148,22 @@ function showInfo() {
   if (r === 0) clipboard.writeText(singerUrl());
 }
 
+// About: credits SoundBitch. macOS shows these in its own About panel; Windows gets a Help › About box.
+const CREATOR_URL = 'https://soundbitch.nz';
+const COPYRIGHT = `© ${new Date().getFullYear()} SoundBitch`;
+const CREDITS = 'Created by SoundBitch\nsoundbitch.nz';
+function setAbout() {
+  app.setAboutPanelOptions({ applicationName: 'Karaoke Queue', applicationVersion: app.getVersion(), version: '', copyright: COPYRIGHT, credits: CREDITS, website: CREATOR_URL });
+}
+async function showAbout() {
+  const { response } = await dialog.showMessageBox({
+    type: 'none', title: 'About Karaoke Queue', message: `Karaoke Queue ${app.getVersion()}`,
+    detail: `${CREDITS}\n\n${COPYRIGHT}`, buttons: ['Visit soundbitch.nz', 'OK'], defaultId: 1, cancelId: 1,
+    icon: nativeImage.createFromPath(path.join(__dirname, '..', 'public', 'img', 'soundbitch.png')),
+  });
+  if (response === 0) shell.openExternal(CREATOR_URL);
+}
+
 function buildMenu() {
   const isMac = process.platform === 'darwin';
   const template = [
@@ -171,6 +187,10 @@ function buildMenu() {
     { role: 'editMenu' },
     { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { role: 'windowMenu' },
+    { role: 'help', submenu: [
+      { label: 'SoundBitch Website', click: () => shell.openExternal(CREATOR_URL) },
+      ...(isMac ? [] : [{ type: 'separator' }, { label: 'About Karaoke Queue', click: showAbout }]),
+    ] },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -188,6 +208,7 @@ app.on('window-all-closed', () => app.quit());
 app.on('activate', () => openDj());
 
 app.whenReady().then(async () => {
+  setAbout();
   process.env.DATA_DIR = path.join(app.getPath('userData'), 'data');
   process.env.PORT = String(await freePort(Number(process.env.PORT) || 8080));
   kq = require(path.join(__dirname, '..', 'server.js'));
