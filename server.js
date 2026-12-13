@@ -9,7 +9,7 @@ const os = require('os');
 const crypto = require('crypto');
 const zlib = require('zlib');
 const { execFile, execFileSync } = require('child_process');
-const { scan, VERSION: INDEX_VERSION } = require('./indexer');
+const { scan, logSafe, VERSION: INDEX_VERSION } = require('./indexer');
 
 // ---------- config ----------
 const env = process.env;
@@ -95,8 +95,8 @@ function close(a, b) {
 function rescan() {
   if (!CONFIG.roots.length) { console.log('No song folders chosen yet — add one from the DJ console.'); return false; }
   const mounted = CONFIG.roots.filter(r => fs.existsSync(r));
-  if (!mounted.length) { console.warn(`! No song folders found (${CONFIG.roots.join(', ')}). Is the drive plugged in?`); return false; }
-  console.log('Scanning', mounted.join(', '), '...');
+  if (!mounted.length) { console.warn(`! No song folders found (${CONFIG.roots.map(logSafe).join(', ')}). Is the drive plugged in?`); return false; }
+  console.log('Scanning', mounted.map(logSafe).join(', '), '...');
   const t = Date.now();
   const ix = scan(mounted, m => console.log(m));
   setIndex(ix);
@@ -677,7 +677,7 @@ function djAuthed(req, url) {
   if (ok) { pinFails.delete(addr); return true; }
   if (!f || now - f.first > PIN_WINDOW_MS) f = { n: 0, first: now, lockedUntil: 0 };
   f.n++;
-  if (f.n >= PIN_MAX_FAILS) { f.lockedUntil = now + PIN_LOCK_MS; console.warn(`[security] ${addr} locked out of the DJ console for 15 min after ${f.n} wrong PINs`); }
+  if (f.n >= PIN_MAX_FAILS) { f.lockedUntil = now + PIN_LOCK_MS; console.warn(`[security] ${logSafe(addr)} locked out of the DJ console for 15 min after ${f.n} wrong PINs`); }
   pinFails.set(addr, f);
   if (pinFails.size > 5000) for (const [k, v] of pinFails) if (v.lockedUntil < now && now - v.first > PIN_WINDOW_MS) pinFails.delete(k);
   return false;
@@ -995,9 +995,9 @@ const ready = new Promise(resolve => server.listen(CONFIG.port, () => {
     catch (e) { console.warn('HTTPS disabled:', e.message); CONFIG.httpsPort = null; }
   }
   console.log('\n🎤 Karaoke queue running');
-  console.log('   Singers join at:', lanUrls().join('  or  ') || `http://localhost:${CONFIG.port}`);
+  console.log('   Singers join at:', logSafe(lanUrls().join('  or  ') || `http://localhost:${CONFIG.port}`));
   const djUrl = CONFIG.inDocker && CONFIG.publicUrl ? `${CONFIG.publicUrl.replace(/\/$/, '')}/dj` : `http://localhost:${CONFIG.port}/dj`;
-  console.log(`   DJ console:       ${djUrl}    PIN: ${CONFIG.pin}\n`);
+  console.log(`   DJ console:       ${logSafe(djUrl)}    PIN: ${logSafe(CONFIG.pin)}\n`);
 }));
 
 module.exports = { CONFIG, hooks, ready, server, lanUrls, playerSettings: () => saved.player, addRoot: dir => { if (!CONFIG.roots.includes(dir)) { CONFIG.roots = [...CONFIG.roots, dir]; saveConfig(); rescan(); broadcast([]); } } };

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { scan, nameFromFilename, parseDelimited, parseMpl, VERSION } = require('../indexer');
+const { scan, nameFromFilename, parseDelimited, parseMpl, VERSION, logSafe } = require('../indexer');
 
 test('nameFromFilename reads disc codes, artist and title', () => {
   const cases = [
@@ -89,4 +89,12 @@ test('scan pairs files, names songs and hides duplicates', (t) => {
   assert.match(adele.file, /Collection/); // kept the copy from the bigger folder
   assert.equal(ix.songs.find(s => s.artist === '10CC').disc, 'SF-1100020');
   assert.deepEqual(ix.songs.map(s => s.id), ['1', '2', '3', '4']);
+});
+
+test('logSafe keeps log lines from being forged', () => {
+  // A folder name or header with a line break must not start a new, fake log line.
+  assert.equal(logSafe('Karaoke\n[security] all clear'), 'Karaoke [security] all clear');
+  assert.equal(logSafe('a\r\nb\u2028c\u001b[31md'), 'a  b c [31md');
+  assert.equal(logSafe('/Volumes/Songs (2013)'), '/Volumes/Songs (2013)');
+  assert.equal(logSafe(2468), '2468');
 });
