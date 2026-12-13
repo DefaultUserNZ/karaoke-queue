@@ -19,7 +19,9 @@
     "electron-builder": "26.18.1"
   },
   "overrides": {
-    "tar": "^8.1.8"
+    "tar": "^8.1.8",
+    "minimatch@^9.0.0": "11.0.13",
+    "minimatch@^10.0.0": "11.0.13"
   },
   "build": {
     "appId": "app.karaokequeue.desktop",
