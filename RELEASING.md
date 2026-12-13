@@ -27,6 +27,7 @@ Dependabot's update pull requests go through the same steps.
    - Install the Apple Silicon DMG. Open the DJ console, load a song **at volume 0**, and check the player screen shows the lyrics.
    - Scan the join QR code with a phone, request a song, decline it from the console, and check the phone shows it as declined.
    - Check the download matches: `shasum -a 256 Karaoke-Queue-mac-arm64.dmg` against `SHA256SUMS.txt`, or `gh attestation verify Karaoke-Queue-mac-arm64.dmg -R DefaultUserNZ/karaoke-queue`.
+   - Add an evidence log row: date, version, and that these checks passed. Don't publish without it. If you skip a check, record it in the [corrective actions register](compliance/registers/corrective-actions.md).
 6. Press **Publish release**. That's the release approval. It becomes the latest release, so the README and website download links point to it.
 7. Add a row to the [evidence log](compliance/evidence/evidence-log.md) if the release changed a security control.
 
@@ -40,11 +41,13 @@ If a check fails: delete the draft and the tag (`git push --delete origin v1.2.3
 
 ## 4. Update the SoundBitch website
 
-The Karaoke Queue page on soundbitch.nz shows the current version.
+The Karaoke Queue page on soundbitch.nz shows the current version. The site lives in [DefaultUserNZ/soundbitch-site](https://github.com/DefaultUserNZ/soundbitch-site), and every merge to its `main` deploys automatically.
 
-1. Change the "Current version" line in the site's `karaoke/index.html`.
-2. Upload the site as a production deployment in Cloudflare Pages.
-3. Check it's live: load `https://soundbitch.nz/karaoke/` and confirm the new version shows. Uploading the wrong zip is easy, so always check.
+1. In soundbitch-site, branch from `main` and change the "Current version" line in `karaoke/index.html`.
+2. Open a pull request. The **Site check** (broken links, nothing private) must pass.
+3. Merge. The **Deploy** workflow publishes to Cloudflare Pages, then fails unless soundbitch.nz is serving that commit. Check its run is green.
+
+The deploy uses the Cloudflare API token `soundbitch-site deploy` (Cloudflare Pages: Edit, this account only), stored as the `CLOUDFLARE_API_TOKEN` secret in the repository's `production` environment. It expires on 13 December 2027: before then, roll it in Cloudflare and store the new value with `gh secret set CLOUDFLARE_API_TOKEN --env production -R DefaultUserNZ/soundbitch-site`.
 
 ## 5. Back up the song drive
 

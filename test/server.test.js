@@ -113,6 +113,16 @@ test('a singer requests songs and the DJ declines one with a note', async () => 
   assert.ok(view.tickets.some(t => t.title === 'Waterloo' && t.status !== 'rejected'));
 });
 
+test('phone, DJ and poster pages credit SoundBitch with its logo and website', async () => {
+  for (const p of ['/', '/dj', '/poster']) {
+    const html = await (await get(p)).text();
+    assert.match(html, /<a class="credit" href="https:\/\/soundbitch\.nz"[^>]*>Created by <img src="\/img\/soundbitch\.png"[^>]*> SoundBitch/, p);
+  }
+  const logo = await get('/img/soundbitch.png');
+  assert.equal(logo.status, 200);
+  assert.equal(logo.headers.get('content-type'), 'image/png');
+});
+
 test('every response carries the security headers', async () => {
   for (const p of ['/', '/api/info', '/nope']) {
     const h = (await get(p)).headers;
