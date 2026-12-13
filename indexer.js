@@ -103,7 +103,7 @@ function tidyArtist(a) {
 // Values from folder names, settings or request headers go into log lines. Replace line breaks and other
 // control characters so a crafted value can't add fake lines to the log (CodeQL js/log-injection).
 function logSafe(v) {
-  return String(v).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ');
+  return String(v).replace(/\r|\n/g, ' ').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ');
 }
 
 function scan(roots, log = () => {}) {
