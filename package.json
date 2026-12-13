@@ -24,7 +24,7 @@
   "build": {
     "appId": "app.karaokequeue.desktop",
     "productName": "Karaoke Queue",
-    "copyright": "Karaoke Queue",
+    "copyright": "© 2026 SoundBitch · soundbitch.nz",
     "files": [
       "server.js",
       "indexer.js",
