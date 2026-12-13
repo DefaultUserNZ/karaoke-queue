@@ -100,6 +100,13 @@ function tidyArtist(a) {
   return a;
 }
 
+// Values from folder names, settings or request headers go into log lines. Replace line breaks and other
+// control characters so a crafted value can't add fake lines to the log (CodeQL js/log-injection).
+// Line breaks are removed rather than replaced, the form CodeQL recognises as a fix.
+function logSafe(v) {
+  return String(v).replace(/\n|\r/g, '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ');
+}
+
 function scan(roots, log = () => {}) {
   const candidates = [];
   const folderSize = new Map();
@@ -149,7 +156,7 @@ function scan(roots, log = () => {}) {
       n++;
     }
     folderSize.set(dir, n);
-    if (groups.size) log(`  ${dir}: ${n} tracks, ${catalog.size} catalog names`);
+    if (groups.size) log(`  ${logSafe(dir)}: ${n} tracks, ${catalog.size} catalog names`);
   };
   for (const r of roots) walk(r);
 
@@ -177,7 +184,7 @@ function scan(roots, log = () => {}) {
   return { version: VERSION, songs, dupes, scannedAt: new Date().toISOString(), roots };
 }
 
-module.exports = { VERSION, scan, parseMpl, parseDelimited, nameFromFilename };
+module.exports = { VERSION, scan, parseMpl, parseDelimited, nameFromFilename, logSafe };
 
 if (require.main === module) {
   const roots = process.argv.slice(2);

@@ -33,6 +33,7 @@ a screenshot in this folder).
 | 2026-12-13 | Clause 10.2 | CA-1 closed by the owner after the 1.3.9 hands-on checks passed; effectiveness review due at the next release | `registers/corrective-actions.md` |
 | 2026-12-13 | 8.8, 5.24 | Dependabot security updates turned on for soundbitch-site, found off while exporting its settings; now matches karaoke-queue | Settings export [`2026-12-13-github-settings-soundbitch-site.md`](2026-12-13-github-settings-soundbitch-site.md) |
 | 2026-12-13 | 8.32, 8.8, 5.15, 5.17 | Settings of both repositories exported from the GitHub API by `scripts/export-github-settings.sh`, in place of screenshots: branch protection, rulesets, code security, environments, and secret names (never values). All match the records | [`2026-12-13-github-settings-karaoke-queue.md`](2026-12-13-github-settings-karaoke-queue.md), [`2026-12-13-github-settings-soundbitch-site.md`](2026-12-13-github-settings-soundbitch-site.md) |
+| 2026-12-13 | 8.8, 8.28 | 6 CodeQL `js/log-injection` alerts triaged as low risk (R11) and fixed with `logSafe()` and a test; alerts close when CodeQL rescans `main` | This pull request; Security › Code scanning |
 |  | 5.18 | Quarterly access review | |
 |  | 8.16 | Quarterly GitHub security log review | |
 |  | 6.3 | Yearly security training | |
