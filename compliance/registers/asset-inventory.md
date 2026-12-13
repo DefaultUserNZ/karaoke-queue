@@ -4,9 +4,9 @@
 |---|---|
 | Product | Karaoke Queue (`DefaultUserNZ/karaoke-queue`) |
 | Owner | Owner / Security Lead |
-| Version | 1.0 |
+| Version | 1.1 |
 | Approved | 2026-12-11 |
-| Last reviewed: | 2026-12-11 |
+| Last reviewed: | 2026-12-13 |
 | Next review: | 2027-12-11 |
 | Maps to | ISO 5.9, 5.12, 5.13; SOC 2 CC2.1, C1.1 |
 
@@ -22,6 +22,8 @@
 | Release artifacts (.dmg, .exe, Docker .tar) | `GitHub Releases` | GitHub | Public | Owner |
 | Source code repository | `DefaultUserNZ/karaoke-queue` | GitHub | Public | Owner |
 | Compliance records | `compliance/` | GitHub | Public | Owner |
+| SoundBitch website (download page for releases) | `DefaultUserNZ/soundbitch-site` | GitHub; served by Cloudflare Pages | Public | Owner |
+| Website deploy token (`soundbitch-site deploy`, Cloudflare Pages: Edit, expires 2027-12-13) | GitHub Actions secret, `production` environment | GitHub | Confidential | Owner |
 | Secrets (tokens, signing material, recovery codes) | Password manager / keychain | Owner devices | Confidential | Owner |
 | User personal information | Users' own devices | Not held by us | Confidential | User |
 

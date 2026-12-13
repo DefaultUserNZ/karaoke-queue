@@ -23,6 +23,8 @@ a screenshot in this folder).
 | 2026-12-13 | 8.32 | Branch protection on `main`: pull request required, 10 required checks (tests on Linux/Windows, Docker, CodeQL, secrets, dependency review, npm audit, compliance check), no force-push or deletion. Ruleset "Protect release tags" stops `v*` tags being moved or deleted | Settings › Branches and Settings › Rules (screenshot to add) |
 | 2026-12-13 | 8.8, 5.24, 6.8 | Dependabot alerts and security updates, dependency graph, secret scanning with push protection, and private vulnerability reporting turned on (dependency review could not run before the dependency graph was on) | Settings › Code security (screenshot to add) |
 | 2026-12-13 | Clause 6.1.2 | Risk register reviewed: R9 (broken change) and R10 (song drive loss) added; R3, R8 updated | `registers/risk-register.md` |
+| 2026-12-13 | 8.32, 5.17 | Website moved into git (`DefaultUserNZ/soundbitch-site`): Site check required on every pull request, `main` protected, merges deploy to Cloudflare Pages and the workflow confirms soundbitch.nz serves the commit. Deploy token limited to Cloudflare Pages: Edit on this account, expires 2027-12-13, held only in the `production` environment (deploys from `main` only); the owner created and stored it, it never passed through chat | Deploy run 49049340469; soundbitch-site Settings › Branches and Environments |
+| 2026-12-13 | 5.19 | Cloudflare added to the supplier register | `registers/supplier-register.md` |
 |  | 5.18 | Quarterly access review | |
 |  | 8.16 | Quarterly GitHub security log review | |
 |  | 6.3 | Yearly security training | |
