@@ -16,7 +16,7 @@ REQUIRED = [
     "policies/05-incident-response-plan.md", "policies/06-business-continuity-and-backup.md",
     "policies/07-supplier-management-policy.md", "policies/08-data-protection-and-retention-policy.md",
     "policies/09-risk-management-policy.md", "registers/asset-inventory.md", "registers/risk-register.md",
-    "registers/supplier-register.md", "evidence/evidence-log.md",
+    "registers/supplier-register.md", "registers/corrective-actions.md", "evidence/evidence-log.md",
 ]
 STATUSES = {"Implemented", "Partial", "Planned", "Not applicable"}
 today = datetime.date.today()
