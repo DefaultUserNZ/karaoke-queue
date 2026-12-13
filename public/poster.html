@@ -69,6 +69,8 @@
     .step { color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     #logo { max-height: 35mm; }
   }
+  .credit { display: block; width: fit-content; margin: 0 auto; color: var(--muted); text-decoration: none; font-size: calc(var(--u) * 1.6); line-height: 1; }
+  .credit img { height: 1em; width: 1em; vertical-align: -0.12em; border-radius: 2px; }
 </style>
 </head>
 <body>
@@ -100,6 +102,7 @@
   </div>
   <div class="msg" id="msg"></div>
   <div class="footer" id="footer" hidden></div>
+  <a class="credit" href="https://soundbitch.nz" target="_blank" rel="noopener">Created by <img src="/img/soundbitch.png" alt=""> SoundBitch · soundbitch.nz</a>
 
   <div class="tools"><button id="fs">⛶ Full screen (F)</button><button onclick="window.print()">🖨 Print</button></div>
 

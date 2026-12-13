@@ -1,0 +1,47 @@
+# ISO 27001 8.29, 8.32 / SOC 2 CC8.1: automated tests on every change. Branch protection on main requires
+# these checks to pass before a pull request can be merged.
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    name: npm test (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      # The server has no runtime dependencies, so the tests need no npm install.
+      - run: npm test
+
+  docker:
+    name: Docker image starts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build -t karaoke-queue:test .
+      - name: Start it, check the phone page answers and it doesn't run as root
+        run: |
+          docker run -d --name kq -p 8080:8080 -e DJ_PIN=135790 karaoke-queue:test
+          for i in $(seq 1 30); do curl -fs http://localhost:8080/api/info >/dev/null && break; sleep 1; done
+          curl -fs http://localhost:8080/ | grep -q "Karaoke"
+          test "$(docker inspect -f '{{.Config.User}}' karaoke-queue:test)" = "node"
+          docker rm -f kq
