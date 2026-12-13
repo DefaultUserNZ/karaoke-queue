@@ -649,7 +649,21 @@ function listDirs(dir) {
   return { path: dir, parent: path.dirname(dir) === dir ? null : path.dirname(dir), dirs, karaokeFiles: files, shortcuts };
 }
 
-const djAuthed = (req, url) => (req.headers['x-dj-pin'] || url.searchParams.get('pin')) === CONFIG.pin;
+// Wrong-PIN lockout: 10 wrong PINs from one address within 5 minutes locks that address out for
+// 5 minutes, so a 4-digit PIN can't be guessed by trying them all.
+const PIN_TRIES = 10, PIN_WINDOW = 5 * 60000;
+const pinFails = new Map(); // address -> [times of wrong PINs]
+const clientAddr = req => req.socket.remoteAddress || '';
+const recentFails = req => (pinFails.get(clientAddr(req)) || []).filter(t => Date.now() - t < PIN_WINDOW);
+const pinLocked = req => recentFails(req).length >= PIN_TRIES;
+const djAuthed = (req, url) => {
+  const given = req.headers['x-dj-pin'] || url.searchParams.get('pin');
+  if (pinLocked(req)) return false;
+  if (given === CONFIG.pin) return true;
+  if (given) pinFails.set(clientAddr(req), [...recentFails(req), Date.now()]);
+  return false;
+};
+setInterval(() => { for (const [a, ts] of pinFails) if (ts.every(t => Date.now() - t >= PIN_WINDOW)) pinFails.delete(a); }, PIN_WINDOW).unref();
 const recentRequests = new Map(); // device -> [timestamps], light flood control
 
 async function handle(req, res) {
@@ -772,6 +786,7 @@ async function handle(req, res) {
 
     // --- DJ API ---
     if (p.startsWith('/api/dj/')) {
+      if (pinLocked(req)) return json(req, res, 429, { error: 'Too many wrong PINs. Try again in 5 minutes.' });
       if (!djAuthed(req, url)) return json(req, res, 401, { error: 'Wrong PIN' });
       if (p === '/api/dj/events') {
         sse(res); djClients.add(res);

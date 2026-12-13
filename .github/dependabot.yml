@@ -1,0 +1,15 @@
+# Opens pull requests for updates. Each one runs CI and needs approving like any other change.
+version: 2
+updates:
+  - package-ecosystem: npm          # Electron and the installer builder
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      electron:
+        patterns: ['electron', 'electron-builder']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: docker       # the node base image in the Dockerfile
+    directory: /
+    schedule: { interval: weekly }

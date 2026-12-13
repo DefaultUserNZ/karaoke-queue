@@ -130,6 +130,19 @@ docker build -t karaoke-queue .
 
 Both desktop builds run on this Mac; Windows doesn't need Wine. The Mac app is ad-hoc signed. For one-click opening on other Macs you'd need an Apple Developer ID ($99/yr) to sign and notarize it, and a Windows code-signing certificate removes the SmartScreen warning.
 
+Official releases aren't built this way: GitHub Actions builds them from a version tag (see below).
+
+## Tests, releases and security
+
+```bash
+npm test
+```
+
+- **Tests** cover song naming, folder scanning and the server: requests, declines, the DJ PIN and its lockout, and that phones can't reach files outside `public/`. They need no `npm install`. GitHub runs them on every pull request, on Linux and Windows.
+- **Changes and releases** follow [RELEASING.md](RELEASING.md). Every change goes through a pull request that has to pass the tests. Releases are built by GitHub Actions and come with checksums and build provenance.
+- **Security:** to report a problem, or to check a download is genuine, see [SECURITY.md](SECURITY.md). The risk assessment is in [docs/security.md](docs/security.md).
+- **Wrong-PIN lockout:** after 10 wrong DJ PINs from one device in 5 minutes, that device is locked out of the DJ console for 5 minutes.
+
 ## How it works
 
 | Singer phone | DJ console |
