@@ -8,6 +8,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
+    "test": "node --test \"test/**/*.test.js\"",
     "app": "electron .",
     "dist:mac": "electron-builder --mac",
     "dist:win": "electron-builder --win",

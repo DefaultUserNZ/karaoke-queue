@@ -19,6 +19,9 @@ a screenshot in this folder).
 | 2026-12-11 | 5.1, 5.4 | Policies approved by owner (version 1.0) | This commit |
 | 2026-12-11 | Clause 6.1.2 | Initial risk assessment | `registers/risk-register.md` |
 | 2026-12-11 | 8.8, 8.25 | Security scanning, Dependabot and compliance-check workflows added | `.github/workflows/` |
+| 2026-12-13 | 8.29 | Automated tests added (12 tests) and required on every pull request; release builds run them first | `.github/workflows/test.yml`, `test/` |
+| 2026-12-13 | 8.32 | Branch protection on `main` and release-tag protection enabled | Settings › Branches / Rules (screenshot to add) |
+| 2026-12-13 | Clause 6.1.2 | Risk register reviewed: R9 (broken change) and R10 (song drive loss) added; R3, R8 updated | `registers/risk-register.md` |
 |  | 5.18 | Quarterly access review | |
 |  | 8.16 | Quarterly GitHub security log review | |
 |  | 6.3 | Yearly security training | |
