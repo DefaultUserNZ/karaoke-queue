@@ -16,7 +16,7 @@
 | Every pull request | Security checklist, automated checks | The PR |
 | Monthly (automated, 1st) | Compliance check workflow | Actions run history |
 | Weekly (automated) | Dependabot updates | Dependabot PRs |
-| Quarterly (Mar, Jun, Sep, Dec) | Access review; GitHub security log review; open findings | Evidence log |
+| Quarterly (Mar, Jun, Sep, Dec) | Access review; GitHub security log review; open findings; run `scripts/export-github-settings.sh` and compare with the last export | Evidence log; the new settings exports |
 | Yearly (December) | Policy review; risk assessment; supplier review; restore test; training; management review | Evidence log; bump each file's review dates |
 | By 2027-12-13, then yearly | Roll the Cloudflare token `soundbitch-site deploy` before it expires (steps in RELEASING.md section 4) | Evidence log |
 | Next release after 1.3.9 | CA-1 effectiveness review: confirm the evidence log has the hands-on checks row before the release was published | Corrective actions register; evidence log |

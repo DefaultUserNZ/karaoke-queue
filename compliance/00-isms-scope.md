@@ -55,7 +55,7 @@ The website is static HTML and images: no code runs on a server, no forms, no lo
 - Changes go through a pull request. A required **Site check** finds broken links and anything that should not be published (secrets, key files, archives); `main` is protected (no force-push or deletion).
 - Every merge deploys automatically and the workflow fails unless soundbitch.nz serves that commit.
 - The deploy token can only edit Cloudflare Pages on this account, expires yearly, and is usable only by workflows on `main` (the `production` environment).
-- GitHub secret scanning with push protection, Dependabot alerts and Dependabot updates for the workflow's actions are on.
+- GitHub secret scanning with push protection, Dependabot alerts, Dependabot security updates and weekly Dependabot updates for the workflow's actions are on.
 - **Not used, by decision:** CodeQL and npm audit, because the site has no application code or dependencies to analyse. Revisit if scripts or a build step are added.
 
 As for the product, one person makes and approves every change, so segregation of duties (5.3) is replaced by the required automated check, branch protection and the GitHub audit log.
