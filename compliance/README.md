@@ -45,6 +45,7 @@ None of them are required: the markdown and CSV files here are the source of tru
 | [registers/asset-inventory.md](registers/asset-inventory.md) | 5.9, 5.12 | CC2.1, C1.1 |
 | [registers/risk-register.md](registers/risk-register.md) | Clauses 6.1.2, 8.2, 8.3 | CC3.2 |
 | [registers/supplier-register.md](registers/supplier-register.md) | 5.19-5.23 | CC9.2 |
+| [registers/corrective-actions.md](registers/corrective-actions.md) | Clause 10.2 | CC4.2, CC7.4 |
 | [evidence/evidence-log.md](evidence/evidence-log.md) | Clauses 9.1-9.3, 10 | CC4.1 |
 | [review-calendar.md](review-calendar.md) | Clause 9 | CC4.1 |
 

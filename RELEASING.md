@@ -27,6 +27,7 @@ Dependabot's update pull requests go through the same steps.
    - Install the Apple Silicon DMG. Open the DJ console, load a song **at volume 0**, and check the player screen shows the lyrics.
    - Scan the join QR code with a phone, request a song, decline it from the console, and check the phone shows it as declined.
    - Check the download matches: `shasum -a 256 Karaoke-Queue-mac-arm64.dmg` against `SHA256SUMS.txt`, or `gh attestation verify Karaoke-Queue-mac-arm64.dmg -R DefaultUserNZ/karaoke-queue`.
+   - Add an evidence log row: date, version, and that these checks passed. Don't publish without it. If you skip a check, record it in the [corrective actions register](compliance/registers/corrective-actions.md).
 6. Press **Publish release**. That's the release approval. It becomes the latest release, so the README and website download links point to it.
 7. Add a row to the [evidence log](compliance/evidence/evidence-log.md) if the release changed a security control.
 

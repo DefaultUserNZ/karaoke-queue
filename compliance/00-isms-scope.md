@@ -4,9 +4,9 @@
 |---|---|
 | Product | Karaoke Queue (`DefaultUserNZ/karaoke-queue`) |
 | Owner | Owner / Security Lead |
-| Version | 1.0 |
+| Version | 1.1 |
 | Approved | 2026-12-11 |
-| Last reviewed: | 2026-12-11 |
+| Last reviewed: | 2026-12-13 |
 | Next review: | 2027-12-11 |
 | Maps to | ISO 27001 clauses 4.1-4.4, 5.1-5.3; SOC 2 system description |
 
@@ -22,6 +22,8 @@ A karaoke request queue: singers scan a QR code on the venue Wi-Fi, search the s
 
 Repository: `DefaultUserNZ/karaoke-queue` (public (MIT licence)).
 
+Website: `DefaultUserNZ/soundbitch-site` (public), served at soundbitch.nz by Cloudflare Pages. It is where DJs read about the product and find the download link, so it is in scope: a tampered page could point DJs to a fake installer.
+
 | Component | Where in the repo | Runs on | Criticality |
 |---|---|---|---|
 | Queue server (Node.js, no runtime deps) | `server.js, indexer.js` | DJ's own computer or Docker host on the venue LAN | High |
@@ -29,6 +31,7 @@ Repository: `DefaultUserNZ/karaoke-queue` (public (MIT licence)).
 | Desktop wrapper (Electron) | `desktop/, build/` | DJ's Mac/PC | High |
 | Docker image (node:22-alpine) | `Dockerfile, docker-compose.yml` | DJ's server/NAS | Medium |
 | Release artifacts (.dmg, .exe, Docker .tar) | `GitHub Releases` | GitHub | High |
+| Website (soundbitch.nz) | `DefaultUserNZ/soundbitch-site` | Cloudflare Pages, deployed by GitHub Actions | Medium |
 
 ## Data
 
@@ -44,6 +47,18 @@ Personal information involved: Singer names (first names or nicknames typed on a
 **Excluded:** the end users' own devices and networks, and suppliers' infrastructure (covered by their own
 ISO 27001 / SOC 2 reports, see the supplier register). For SOC 2 these suppliers are *carved out*
 subservice organisations.
+
+## Website controls
+
+The website is static HTML and images: no code runs on a server, no forms, no logins and no visitor data beyond Cloudflare's own request logs. Its controls are sized to that:
+
+- Changes go through a pull request. A required **Site check** finds broken links and anything that should not be published (secrets, key files, archives); `main` is protected (no force-push or deletion).
+- Every merge deploys automatically and the workflow fails unless soundbitch.nz serves that commit.
+- The deploy token can only edit Cloudflare Pages on this account, expires yearly, and is usable only by workflows on `main` (the `production` environment).
+- GitHub secret scanning with push protection, Dependabot alerts and Dependabot updates for the workflow's actions are on.
+- **Not used, by decision:** CodeQL and npm audit, because the site has no application code or dependencies to analyse. Revisit if scripts or a build step are added.
+
+As for the product, one person makes and approves every change, so segregation of duties (5.3) is replaced by the required automated check, branch protection and the GitHub audit log.
 
 ## Interested parties (clause 4.2)
 
