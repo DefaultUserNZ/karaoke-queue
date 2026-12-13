@@ -29,6 +29,8 @@ a screenshot in this folder).
 | 2026-12-13 | 8.32 | First website change through the new process: pull request, Site check passed, merged, deployed, and the workflow confirmed soundbitch.nz served the commit | soundbitch-site PR #1, Deploy run on `main` |
 | 2026-12-13 | Clause 10.2 | Corrective actions register started; CA-1 opened | `registers/corrective-actions.md` |
 | 2026-12-13 | Clause 4.3 | ISMS scope extended to the soundbitch.nz website, with its controls and the decision not to run CodeQL/npm audit on it | `00-isms-scope.md` |
+| 2026-12-13 | 8.29, 8.32 | Hands-on release checks on installed 1.3.9, done by the owner: a song played at volume 0 and the lyrics showed on the player; a song requested from a phone, declined from the DJ console, and the phone showed it as declined. All passed | Owner's report, 2026-12-13 |
+| 2026-12-13 | Clause 10.2 | CA-1 closed by the owner after the 1.3.9 hands-on checks passed; effectiveness review due at the next release | `registers/corrective-actions.md` |
 | (to do) | 8.32, 8.8 | Screenshots of soundbitch-site Settings › Branches, Environments › production, and Code security | Save in this folder |
 |  | 5.18 | Quarterly access review | |
 |  | 8.16 | Quarterly GitHub security log review | |
