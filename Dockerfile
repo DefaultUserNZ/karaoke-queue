@@ -1,5 +1,5 @@
 # Karaoke request queue — server only (no dependencies to install).
-FROM node:22-alpine
+FROM node:26-alpine
 WORKDIR /app
 COPY server.js indexer.js ./
 COPY public ./public
