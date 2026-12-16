@@ -12,7 +12,7 @@
     "app": "electron .",
     "dist:mac": "electron-builder --mac",
     "dist:mac:signed": "sh scripts/build-mac-signed.sh",
-    "dist:mas": "electron-builder --mac mas --universal --publish never",
+    "dist:mas": "electron-builder --mac mas --universal --publish never -c.mas.identity=4QMC7Z2TYN",
     "dist:mas-dev": "electron-builder --mac mas-dev --arm64 --publish never -c.mas.provisioningProfile=build/development.provisionprofile",
     "dist:win": "electron-builder --win",
     "docker:build": "docker build -t karaoke-queue:latest ."
