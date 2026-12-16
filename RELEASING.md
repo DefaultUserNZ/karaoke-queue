@@ -78,4 +78,5 @@ Before the first build, once per Mac:
 Then:
 
 - `npm run dist:mas-dev` builds a sandboxed copy you can open on this Mac to test the folder access and the phones.
-- `npm run dist:mas` builds the signed `.pkg` in `dist/mas-universal/` to upload with Apple's Transporter app.
+- `npm run dist:mas` builds the signed Apple Silicon `.pkg` in `dist/mas-arm64/` to upload with Apple's Transporter app.
+- The Mac App Store gets the Apple Silicon build only. Intel Macs keep using `Karaoke-Queue-mac-x64.dmg` from the GitHub release, since the next macOS release drops Intel support.
