@@ -12,6 +12,8 @@
     "app": "electron .",
     "dist:mac": "electron-builder --mac",
     "dist:mac:signed": "sh scripts/build-mac-signed.sh",
+    "dist:mas": "electron-builder --mac mas --universal --publish never",
+    "dist:mas-dev": "electron-builder --mac mas-dev --arm64 --publish never -c.mas.provisioningProfile=build/development.provisionprofile",
     "dist:win": "electron-builder --win",
     "docker:build": "docker build -t karaoke-queue:latest ."
   },
@@ -54,6 +56,13 @@
       "icon": "build/icon.png",
       "identity": null,
       "hardenedRuntime": false
+    },
+    "mas": {
+      "type": "distribution",
+      "hardenedRuntime": false,
+      "entitlements": "build/entitlements.mas.plist",
+      "entitlementsInherit": "build/entitlements.mas.inherit.plist",
+      "provisioningProfile": "build/embedded.provisionprofile"
     },
     "dmg": {
       "title": "Karaoke Queue"

@@ -58,3 +58,24 @@ rsync -a "/Volumes/<song drive>/" "/Volumes/<backup drive>/"
 ```
 
 Check both drive names before running it. Each quarter, play a few songs straight from the backup drive.
+
+## 6. Mac App Store build (not live yet)
+
+The Mac App Store version runs in Apple's App Sandbox. In that build (`process.mas`) the app:
+
+- reads only the song folders the DJ picks with **Add folder**, and remembers each one as a security-scoped bookmark in `folder-access.json` next to its data folder;
+- offers only the **System default app** for opening songs: VLC and "Other app…" are hidden;
+- limits the web folder browser (DJ console on another device) to folders already added.
+
+The DMG and Windows builds are unchanged.
+
+Before the first build, once per Mac:
+
+1. In the Apple Developer site, register the macOS App ID `app.karaokequeue.desktop`. Its app group (`4QMC7Z2TYN.app.karaokequeue.desktop`, in `build/entitlements.mas.plist`) starts with the Team ID, so it needs no registering.
+2. Create **Apple Distribution** and **Mac Installer Distribution** certificates and install them in the login keychain.
+3. Create a **Mac App Store** provisioning profile for the App ID and save it as `build/embedded.provisionprofile`. For local testing, also make a **macOS App Development** profile, saved as `build/development.provisionprofile` (both are git-ignored).
+
+Then:
+
+- `npm run dist:mas-dev` builds a sandboxed copy you can open on this Mac to test the folder access and the phones.
+- `npm run dist:mas` builds the signed `.pkg` in `dist/mas-universal/` to upload with Apple's Transporter app.

@@ -3,8 +3,24 @@
 const { app, BrowserWindow, dialog, shell, ipcMain, screen, Menu, powerSaveBlocker, clipboard, session, nativeImage } = require('electron');
 const path = require('path');
 const net = require('net');
+const fs = require('fs');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
+
+// Mac App Store build: the app is sandboxed, so it can only read song folders the DJ picked in the
+// folder dialog. Each pick is saved as a security-scoped bookmark and reopened at every launch.
+const MAS = process.mas === true;
+const accessFile = () => path.join(app.getPath('userData'), 'folder-access.json');
+function readAccess() { try { return JSON.parse(fs.readFileSync(accessFile(), 'utf8')) || {}; } catch { return {}; } }
+function startAccess(bookmark) {
+  try { app.startAccessingSecurityScopedResource(bookmark); } catch (e) { console.warn('folder access failed:', e.message); }
+}
+function rememberFolder(dir, bookmark) {
+  const saved = readAccess();
+  saved[dir] = bookmark;
+  fs.writeFileSync(accessFile(), JSON.stringify(saved, null, 1));
+  startAccess(bookmark);
+}
 
 let kq = null;          // the karaoke server module
 let base = '';          // http://localhost:PORT
@@ -196,8 +212,10 @@ function buildMenu() {
 }
 
 ipcMain.handle('pick-folder', async () => {
-  const r = await dialog.showOpenDialog(djWin, { title: 'Choose the folder or drive with your karaoke songs', properties: ['openDirectory'] });
-  return r.canceled ? null : r.filePaths[0];
+  const r = await dialog.showOpenDialog(djWin, { title: 'Choose the folder or drive with your karaoke songs', properties: ['openDirectory'], securityScopedBookmarks: MAS });
+  if (r.canceled) return null;
+  if (MAS && r.bookmarks && r.bookmarks[0]) rememberFolder(r.filePaths[0], r.bookmarks[0]);
+  return r.filePaths[0];
 });
 ipcMain.handle('open-display', (_e, second) => openDisplay(second));
 ipcMain.handle('open-player', (_e, role) => { openPlayer(role); });
@@ -211,6 +229,11 @@ app.whenReady().then(async () => {
   setAbout();
   process.env.DATA_DIR = path.join(app.getPath('userData'), 'data');
   process.env.PORT = String(await freePort(Number(process.env.PORT) || 8080));
+  if (MAS) {
+    process.env.KQ_SANDBOXED = '1';
+    // Reopen saved song folders before the server loads, as it checks them at start.
+    for (const bookmark of Object.values(readAccess())) startAccess(bookmark);
+  }
   kq = require(path.join(__dirname, '..', 'server.js'));
   kq.hooks.openPath = f => shell.openPath(f);
   kq.hooks.revealPath = f => shell.showItemInFolder(f);

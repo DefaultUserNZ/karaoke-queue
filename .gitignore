@@ -4,6 +4,8 @@ data/
 node_modules/
 dist/
 build/.icon-*
+# Mac App Store provisioning profiles, downloaded from the Apple Developer site (see RELEASING.md)
+build/*.provisionprofile
 .DS_Store
 *.log
 
