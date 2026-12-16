@@ -6,3 +6,6 @@ dist/
 build/.icon-*
 .DS_Store
 *.log
+
+# Local signing settings for scripts/build-mac-signed.sh (Developer ID and notary profile names)
+sign.local

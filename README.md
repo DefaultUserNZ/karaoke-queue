@@ -128,7 +128,7 @@ npm run dist:win
 docker build -t karaoke-queue .
 ```
 
-Both desktop builds run on this Mac; Windows doesn't need Wine. The Mac app is ad-hoc signed. For one-click opening on other Macs you'd need an Apple Developer ID ($99/yr) to sign and notarize it, and a Windows code-signing certificate removes the SmartScreen warning.
+Both desktop builds run on this Mac; Windows doesn't need Wine. The Mac app is ad-hoc signed. For one-click opening on other Macs, sign and notarize it with an Apple Developer ID: put `DEVELOPER_ID` and `NOTARY_PROFILE` in a git-ignored `sign.local` (see `scripts/build-mac-signed.sh`) and run `npm run dist:mac:signed`. A Windows code-signing certificate removes the SmartScreen warning.
 
 Official releases aren't built this way: GitHub Actions builds them from a version tag, with checksums and build provenance (see [RELEASING.md](RELEASING.md)).
 

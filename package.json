@@ -11,6 +11,7 @@
     "test": "node --test test/indexer.test.js test/server.test.js",
     "app": "electron .",
     "dist:mac": "electron-builder --mac",
+    "dist:mac:signed": "sh scripts/build-mac-signed.sh",
     "dist:win": "electron-builder --win",
     "docker:build": "docker build -t karaoke-queue:latest ."
   },
