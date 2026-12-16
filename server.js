@@ -25,6 +25,8 @@ const CONFIG = {
   openWhich: env.OPEN_FILE || 'lyrics',       // 'lyrics' (.cdg/.mcg/.zip) or 'audio' (.mp3)
   publicUrl: env.PUBLIC_URL || '',            // address phones use, when it can't be detected (e.g. in Docker)
   inDocker: env.IN_DOCKER === '1',
+  // Mac App Store build: sandboxed, so only folders picked in the app can be read and no other app can be started.
+  sandboxed: env.KQ_SANDBOXED === '1',
   // In Docker the songs are mounted at e.g. /songs; show the DJ the real path on the host instead.
   hostSongsPath: env.HOST_SONGS_PATH || '',
   containerSongsPath: env.KARAOKE_ROOTS && env.IN_DOCKER === '1' ? env.KARAOKE_ROOTS.split(';')[0] : '',
@@ -551,6 +553,7 @@ function knownApps() {
     : { vlc: ['/usr/bin/vlc', '/snap/bin/vlc'] };
   const names = { vlc: 'VLC' };
   const out = [{ id: 'default', name: 'System default app', found: true }];
+  if (CONFIG.sandboxed) return out;
   for (const [id, paths] of Object.entries(cands)) {
     const p = paths.find(x => { try { return fs.existsSync(x); } catch { return false; } });
     out.push({ id, name: names[id], found: !!p, path: p || '' });
@@ -625,7 +628,9 @@ function readRaw(req, max) {
 // Folder browser for the DJ console: subfolders of a path, plus drives and home as shortcuts.
 function listDirs(dir) {
   const shortcuts = [];
-  if (process.platform === 'win32') {
+  if (CONFIG.sandboxed) {
+    // Only the song folders the DJ picked in the app can be read (added below); new ones come from the app's folder dialog.
+  } else if (process.platform === 'win32') {
     for (const l of 'CDEFGHIJKLMNOPQRSTUVWXYZ') { const d = l + ':\\'; try { fs.accessSync(d); shortcuts.push({ name: `Drive ${l}:`, path: d }); } catch {} }
   } else if (process.platform === 'darwin') {
     try { for (const v of fs.readdirSync('/Volumes')) if (!v.startsWith('.')) shortcuts.push({ name: v, path: path.join('/Volumes', v) }); } catch {}
@@ -635,7 +640,7 @@ function listDirs(dir) {
     }
   }
   for (const r of CONFIG.roots) if (!shortcuts.some(s => s.path === r)) shortcuts.push({ name: path.basename(r) || r, path: r });
-  if (!CONFIG.inDocker) shortcuts.push({ name: 'Home', path: os.homedir() });
+  if (!CONFIG.inDocker && !CONFIG.sandboxed) shortcuts.push({ name: 'Home', path: os.homedir() });
   dir = path.resolve(dir || (shortcuts[0] && shortcuts[0].path) || os.homedir());
   let dirs = [], files = 0;
   try {
