@@ -22,5 +22,7 @@ else
   echo "Note: no NOTARY_PROFILE, so the app is signed but not notarised; other Macs will warn on first open." >&2
 fi
 # electron-builder takes the certificate name without its "Developer ID Application: " prefix.
-exec npx electron-builder --mac --publish never \
+npx electron-builder --mac --publish never \
   -c.mac.identity="${DEVELOPER_ID#Developer ID Application: }" -c.mac.hardenedRuntime=true "$@"
+# electron-builder signs and notarises the app but leaves the DMG around it unsigned.
+sh "$ROOT/scripts/notarise-dmgs.sh"
