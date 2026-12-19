@@ -41,7 +41,7 @@ jobs:
         working-directory: dist
         shell: bash
         run: node -e "const c=require('crypto'),f=require('fs');const out=f.readdirSync('.').filter(n=>/\.(dmg|exe)$/.test(n)).map(n=>c.createHash('sha256').update(f.readFileSync(n)).digest('hex')+'  '+n).join('\n')+'\n';f.writeFileSync('SHA256SUMS-${{ runner.os }}.txt',out);process.stdout.write(out)"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Karaoke-Queue-${{ runner.os }}
           path: |
@@ -65,7 +65,7 @@ jobs:
           v=$(node -p "require('./package.json').version")
           docker build -t karaoke-queue:latest -t "karaoke-queue:$v" .
           docker save karaoke-queue:latest "karaoke-queue:$v" -o karaoke-queue-docker-${{ matrix.arch }}.tar
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Karaoke-Queue-docker-${{ matrix.arch }}
           path: karaoke-queue-docker-${{ matrix.arch }}.tar
