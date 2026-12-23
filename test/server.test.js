@@ -63,6 +63,19 @@ test('serves the phone, DJ and player pages', async () => {
   }
 });
 
+test('every page links a favicon that loads', async () => {
+  for (const p of ['/', '/dj', '/player', '/poster']) {
+    const html = await (await get(p)).text();
+    for (const rel of ['icon', 'apple-touch-icon']) {
+      const m = html.match(new RegExp(`<link rel="${rel}"[^>]*href="([^"]+)"`));
+      assert.ok(m, `${p} ${rel}`);
+      const res = await get(m[1]);
+      assert.equal(res.status, 200, m[1]);
+      assert.equal(res.headers.get('content-type'), 'image/png', m[1]);
+    }
+  }
+});
+
 test('never serves files from outside the public folder', async () => {
   for (const p of ['/server.js', '/../server.js', '/%2e%2e/server.js', '/..%2fserver.js', '/public/../package.json', '/data/config.json']) {
     const res = await get(p);
