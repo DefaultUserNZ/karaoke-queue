@@ -18,7 +18,7 @@
     "docker:build": "docker build -t karaoke-queue:latest ."
   },
   "devDependencies": {
-    "electron": "45.7.0",
+    "electron": "45.8.2",
     "electron-builder": "26.18.1"
   },
   "overrides": {
